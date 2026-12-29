@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const designerCss = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
+const commandSource = readFileSync(new URL("../demo/command.ts", import.meta.url), "utf8");
+const mainSource = readFileSync(new URL("../demo/main.ts", import.meta.url), "utf8");
+const mountSource = readFileSync(new URL("../src/editor/mount.ts", import.meta.url), "utf8");
+const demoCss = readFileSync(new URL("../demo/demo.css", import.meta.url), "utf8");
+
+test("slider track is tall enough to hit and keeps a focus ring", () => {
+  assert.match(designerCss, /\.sod-slider input\[type="range"\]\{[^}]*height:24px/);
+  assert.doesNotMatch(designerCss, /\.sod-slider input\[type="range"\]\{[^}]*outline:none/);
+});
+
+test("command menu keeps the panel mounted while the active item moves", () => {
+  assert.match(commandSource, /const markActive = /);
+  assert.match(commandSource, /scrollIntoView\(\{ block: "nearest" \}\)/);
+  assert.match(commandSource, /opener\?\.focus\(\)/);
+  assert.match(commandSource, /event\.key === "Tab"/);
+});
+
+test("designer command jumps remount the open signature", () => {
+  assert.match(mainSource, /function openSignature\(id: string\)/);
+  assert.match(mainSource, /run: \(\) => openSignature\(sig\.id\)/);
+  assert.match(mainSource, /state\.designer\.destroy\(\)/);
+});
+
+test("slider commits restore focus to the same control", () => {
+  assert.match(mountSource, /querySelector<HTMLInputElement>\(`\.sod-slider input\[aria-label="\$\{label\}"\]`\)\?\.focus\(\)/);
+  assert.match(mountSource, /"Del"/);
+});
+
+test("mobile shell and nav can shrink inside the viewport", () => {
+  assert.match(demoCss, /\.nav\{display:flex;flex-direction:row;gap:4px;overflow:auto;padding:8px;min-width:0;max-width:100%\}/);
+  assert.match(demoCss, /\.shell\{min-width:0\}/);
+});

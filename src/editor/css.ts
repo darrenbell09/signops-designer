@@ -1,5 +1,5 @@
 export const DESIGNER_CSS = `
-.sod-root{--sod-elev-1:0 1px 1px rgba(17,24,28,.04),0 1px 2px rgba(17,24,28,.06);--sod-elev-2:0 1px 2px rgba(17,24,28,.05),0 6px 16px rgba(17,24,28,.08);--sod-elev-3:0 2px 4px rgba(17,24,28,.06),0 14px 32px rgba(17,24,28,.12);--sod-ease:160ms cubic-bezier(.2,.8,.2,1);--sod-spring:220ms cubic-bezier(.16,1,.3,1);font-family:"IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#11181C;background:#F4F5F6;border:0;border-radius:12px;overflow:hidden;box-shadow:inset 0 1px 0 #fff,var(--sod-elev-2)}
+.sod-root{--sod-elev-1:0 1px 1px rgba(17,24,28,.04),0 1px 2px rgba(17,24,28,.06);--sod-elev-2:0 1px 2px rgba(17,24,28,.05),0 6px 16px rgba(17,24,28,.08);--sod-elev-3:0 2px 4px rgba(17,24,28,.06),0 14px 32px rgba(17,24,28,.12);--sod-ease:160ms cubic-bezier(.2,.8,.2,1);--sod-spring:220ms cubic-bezier(.16,1,.3,1);font-family:"IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#11181C;background:#F4F5F6;border:0;border-radius:12px;overflow:hidden;box-shadow:inset 0 1px 0 #fff,var(--sod-elev-2);width:100%;max-width:100%;min-width:0}
 .sod-top,.sod-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;background:#fff}
 .sod-top{box-shadow:0 1px 0 rgba(17,24,28,.06)}
 .sod-top h2{margin:0;font-size:18px;font-weight:600;letter-spacing:-0.03em}
@@ -25,7 +25,7 @@ export const DESIGNER_CSS = `
 .sod-badge{display:inline-block;padding:2px 7px;border-radius:4px;border:0;background:#E4ECEC;color:#11181C;font:600 11px "IBM Plex Sans",system-ui,sans-serif}
 .sod-badge.warn{background:#FEF3C7}
 .sod-mobile-tabs{display:none;padding:8px 12px;background:#F6F7F8}
-.sod-grid{display:grid;grid-template-columns:220px minmax(0,1fr) 280px;min-height:560px}
+.sod-grid{display:grid;grid-template-columns:220px minmax(0,1fr) 280px;min-height:560px;min-width:0}
 .sod-pane{background:#fff;padding:16px;overflow:auto}
 .sod-pane.left{background:#F6F7F8}
 .sod-pane.right{background:#fff}
@@ -79,8 +79,10 @@ export const DESIGNER_CSS = `
 .sod-field input[type="text"],.sod-field input[type="number"],.sod-field select,.sod-field textarea,.sod-select{border:0;border-radius:6px;padding:8px;font:12px "IBM Plex Sans",system-ui,sans-serif;color:#11181C;background:#F6F7F8;box-shadow:inset 0 0 0 1px #D5D8DC}
 .sod-field select,.sod-select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#3E4E53 50%),linear-gradient(135deg,#3E4E53 50%,transparent 50%);background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:28px}
 .sod-slider{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
-.sod-slider input[type="range"]{appearance:none;width:100%;height:4px;border-radius:2px;background:#E4E6E8;outline:none}
-.sod-slider input[type="range"]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:4px;background:#fff;border:1px solid #0F766E;box-shadow:inset 0 1px 0 #fff,var(--sod-elev-1);cursor:pointer}
+.sod-slider input[type="range"]{appearance:none;width:100%;height:24px;background:transparent}
+.sod-slider input[type="range"]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#E4E6E8}
+.sod-slider input[type="range"]::-moz-range-track{height:4px;border-radius:2px;background:#E4E6E8}
+.sod-slider input[type="range"]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:4px;background:#fff;border:1px solid #0F766E;box-shadow:inset 0 1px 0 #fff,var(--sod-elev-1);cursor:pointer}
 .sod-slider input[type="range"]::-moz-range-thumb{width:14px;height:14px;border-radius:4px;background:#fff;border:1px solid #0F766E;box-shadow:var(--sod-elev-1);cursor:pointer}
 .sod-slider output{min-width:36px;text-align:right;font:600 12px "IBM Plex Mono",ui-monospace,monospace;color:#11181C;font-variant-numeric:tabular-nums}
 .sod-swatches,.sod-seg{display:flex;gap:6px;flex-wrap:wrap}
@@ -118,5 +120,9 @@ export const DESIGNER_CSS = `
   .sod-grid[data-pane="canvas"] .sod-pane.left,.sod-grid[data-pane="canvas"] .sod-pane.right,
   .sod-grid[data-pane="style"] .sod-pane.left,.sod-grid[data-pane="style"] .sod-canvas{display:none}
   .sod-palette{grid-template-columns:1fr 1fr}
+  .sod-gallery{grid-template-columns:minmax(0,1fr)}
+  .sod-bar,.sod-top,.sod-tabs{min-width:0;max-width:100%}
+  .sod-bar .sod-tabs{width:100%;overflow-x:auto;flex-wrap:nowrap}
+  .sod-bar .sod-tab{white-space:nowrap;flex:0 0 auto}
 }
 `;

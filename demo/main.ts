@@ -87,6 +87,19 @@ function go(route: Route): void {
   location.hash = `#/${route}`;
 }
 
+function openSignature(id: string): void {
+  state.selectedId = id;
+  if (routeFromHash() !== "designer") {
+    go("designer");
+    return;
+  }
+  if (state.designer) {
+    state.designer.destroy();
+    state.designer = null;
+  }
+  render();
+}
+
 function selected(): DemoSignature | undefined {
   return state.signatures.find((item) => item.id === state.selectedId);
 }
@@ -335,10 +348,7 @@ function commandItems(): CommandItem[] {
       id: sig.id,
       label: sig.name,
       hint: "Edit design",
-      run: () => {
-        state.selectedId = sig.id;
-        go("designer");
-      },
+      run: () => openSignature(sig.id),
     });
   }
   return items;

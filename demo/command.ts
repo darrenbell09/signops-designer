@@ -15,6 +15,8 @@ export function installCommandMenu(getItems: () => CommandItem[]): { toggle: () 
   let open = false;
   let active = 0;
   let query = "";
+  let opener: HTMLElement | null = null;
+  let listEl: HTMLElement | null = null;
   const root = document.createElement("div");
   root.className = "cmd";
   root.hidden = true;
@@ -31,32 +33,33 @@ export function installCommandMenu(getItems: () => CommandItem[]): { toggle: () 
     active = 0;
     root.hidden = true;
     root.replaceChildren();
+    listEl = null;
+    opener?.focus();
+    opener = null;
   };
 
-  const paint = (): void => {
+  const markActive = (): void => {
+    if (!listEl) return;
+    const buttons = Array.from(listEl.querySelectorAll<HTMLElement>(".cmd-item"));
+    buttons.forEach((btn, index) => {
+      const on = index === active;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    buttons[active]?.scrollIntoView({ block: "nearest" });
+  };
+
+  const paintList = (): void => {
+    if (!listEl) return;
     const items = filtered();
     if (active >= items.length) active = Math.max(0, items.length - 1);
-    root.replaceChildren();
-    const panel = document.createElement("div");
-    panel.className = "cmd-panel";
-    const input = document.createElement("input");
-    input.className = "cmd-input";
-    input.placeholder = "Jump to a signature or action";
-    input.setAttribute("aria-label", "Filter commands");
-    input.value = query;
-    input.addEventListener("input", () => {
-      query = input.value;
-      active = 0;
-      paint();
-    });
-    const list = document.createElement("div");
-    list.className = "cmd-list";
-    list.setAttribute("role", "listbox");
+    listEl.replaceChildren();
     if (!items.length) {
       const empty = document.createElement("p");
       empty.className = "cmd-empty";
       empty.textContent = "No matching commands";
-      list.append(empty);
+      listEl.append(empty);
+      return;
     }
     items.forEach((item, index) => {
       const btn = document.createElement("button");
@@ -72,29 +75,47 @@ export function installCommandMenu(getItems: () => CommandItem[]): { toggle: () 
       btn.append(label, hint);
       btn.addEventListener("mouseenter", () => {
         active = index;
-        for (const node of Array.from(list.querySelectorAll(".cmd-item"))) {
-          node.classList.remove("active");
-          node.setAttribute("aria-selected", "false");
-        }
-        btn.classList.add("active");
-        btn.setAttribute("aria-selected", "true");
+        markActive();
       });
       btn.addEventListener("click", () => {
         close();
         item.run();
       });
-      list.append(btn);
+      listEl?.append(btn);
     });
+    markActive();
+  };
+
+  const paint = (): void => {
+    root.replaceChildren();
+    const panel = document.createElement("div");
+    panel.className = "cmd-panel cmd-enter";
+    const input = document.createElement("input");
+    input.className = "cmd-input";
+    input.placeholder = "Jump to a signature or action";
+    input.setAttribute("aria-label", "Filter commands");
+    input.value = query;
+    input.addEventListener("input", () => {
+      query = input.value;
+      active = 0;
+      paintList();
+    });
+    const list = document.createElement("div");
+    list.className = "cmd-list";
+    list.setAttribute("role", "listbox");
+    listEl = list;
     const foot = document.createElement("div");
     foot.className = "cmd-foot";
     foot.textContent = "↑↓ to move · Enter to open · Esc to close";
     panel.append(input, list, foot);
     root.append(panel);
+    paintList();
     input.focus();
     input.setSelectionRange(query.length, query.length);
   };
 
   const show = (): void => {
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     open = true;
     root.hidden = false;
     paint();
@@ -122,18 +143,28 @@ export function installCommandMenu(getItems: () => CommandItem[]): { toggle: () 
       }
       if (event.key === "Tab") {
         event.preventDefault();
-        root.querySelector<HTMLInputElement>(".cmd-input")?.focus();
+        const nodes = Array.from(root.querySelectorAll<HTMLElement>("input, button"));
+        if (!nodes.length) return;
+        const index = nodes.indexOf(document.activeElement as HTMLElement);
+        const next = event.shiftKey
+          ? index <= 0
+            ? nodes.length - 1
+            : index - 1
+          : index < 0 || index === nodes.length - 1
+            ? 0
+            : index + 1;
+        nodes[next]?.focus();
         return;
       }
       const items = filtered();
       if (event.key === "ArrowDown") {
         event.preventDefault();
         active = Math.min(items.length - 1, active + 1);
-        paint();
+        markActive();
       } else if (event.key === "ArrowUp") {
         event.preventDefault();
         active = Math.max(0, active - 1);
-        paint();
+        markActive();
       } else if (event.key === "Enter") {
         event.preventDefault();
         const item = items[active];

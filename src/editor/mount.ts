@@ -477,8 +477,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       });
     }
     const mini = el("div", { class: "sod-mini", role: "toolbar", "aria-label": `${block.type} actions` });
-    const action = (label: string, name: "up" | "down" | "copy" | "trash", run: () => void) => {
+    const action = (label: string, name: "up" | "down" | "copy" | "trash", run: () => void, key?: string) => {
       const btn = el("button", { type: "button", "aria-label": label, "data-hint": label });
+      if (key) btn.setAttribute("data-key", key);
       btn.append(icon(name));
       btn.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -501,7 +502,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       action("Delete", "trash", () => {
         selectedId = null;
         setTree(removeBlock(tree(), block.id));
-      }),
+      }, "Del"),
     );
     row.append(mini);
     return row;
@@ -624,6 +625,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     });
     input.addEventListener("change", () => {
       onChange(Number(input.value));
+      document.querySelector<HTMLInputElement>(`.sod-slider input[aria-label="${label}"]`)?.focus();
     });
     wrap.append(input, readout);
     return field(label, wrap);
