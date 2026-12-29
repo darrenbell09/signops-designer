@@ -52,7 +52,7 @@ export const DESIGNER_CSS = `
 .sod-mail.dark .sod-mail-dot{background:#5B6C70}
 .sod-mail-title{margin-left:4px;font-size:12px;font-weight:600;color:#3E4E53}
 .sod-mail.dark .sod-mail-title,.sod-mail.dark .sod-note{color:#C5D0D2}
-.sod-mail-body{padding:12px}
+.sod-mail-body{padding:12px;overflow:hidden}
 .sod-drop{min-height:96px;border:0;border-radius:8px;padding:10px;background:#fff;box-shadow:inset 0 0 0 1px rgba(17,24,28,.06)}
 .sod-mail.dark .sod-drop{background:#1C2426;box-shadow:inset 0 0 0 1px #314044}
 .sod-drop.over{box-shadow:inset 0 0 0 2px #0F766E}
@@ -64,13 +64,14 @@ export const DESIGNER_CSS = `
 .sod-block.selected{border-color:#0F766E;background:#fff;box-shadow:inset 0 1px 0 #fff,var(--sod-elev-1)}
 .sod-mail.dark .sod-block.selected{background:#243033;border-color:#5EEAD4}
 .sod-handle{display:flex;align-items:center;justify-content:center;width:22px;height:28px;border:0;background:transparent;color:#4B5B60;cursor:grab;padding:0}
+.sod-mail.dark .sod-handle{color:#C5D0D2}
 .sod-block-body{min-width:0;overflow:visible}
 .sod-block .sod-mini{display:none;position:absolute;top:-12px;right:6px;z-index:5;gap:2px;padding:3px;background:#fff;border:0;border-radius:6px;box-shadow:inset 0 1px 0 #fff,var(--sod-elev-2)}
 .sod-block.selected > .sod-mini{display:flex;animation:sod-pop 180ms var(--sod-spring) both}
 @keyframes sod-pop{from{opacity:0;transform:translateY(6px) scale(.86)}to{opacity:1;transform:none}}
 .sod-mini button{display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:4px;background:transparent;color:#11181C;cursor:pointer}
 .sod-mini button:hover{background:#F6F7F8;color:#11181C}
-.sod-columns{display:grid;grid-template-columns:minmax(128px,max-content) minmax(0,1fr);gap:8px}
+.sod-columns{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:8px}
 .sod-col{min-width:0}
 .sod-empty{padding:28px 12px;text-align:center;color:#3E4E53;font-size:13px}
 .sod-section{margin:0 0 16px;padding:0 0 4px}
@@ -92,7 +93,7 @@ export const DESIGNER_CSS = `
 .sod-token{font:11px "IBM Plex Mono",ui-monospace,monospace;padding:3px 6px;border:0;border-radius:4px;background:#F6F7F8;color:#11181C;cursor:pointer}
 .sod-token:hover{background:#ECEEF0}
 .sod-warn{border:0;border-left:3px solid #F59E0B;border-radius:6px;padding:8px;margin:0 0 8px;font-size:12px;cursor:pointer;background:#FFFBEB}
-.sod-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:16px}
+.sod-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px;padding:16px}
 .sod-card{background:#fff;border:0;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:inset 0 1px 0 #fff,var(--sod-elev-2);transition:transform var(--sod-spring),box-shadow var(--sod-ease)}
 .sod-card:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 #fff,var(--sod-elev-3)}
 .sod-card h3{margin:0;font-size:15px;letter-spacing:-0.02em}

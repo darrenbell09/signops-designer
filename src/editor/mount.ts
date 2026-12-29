@@ -33,6 +33,7 @@ import type {
   SignatureDocument,
 } from "../model/types.ts";
 import { renderBlocks, renderHtml } from "../render/html.ts";
+import { fitCanvas, fitFrame } from "./fitPreview.ts";
 import { icon } from "./icons.ts";
 
 export type PreviewMode = "outlook-desktop" | "outlook-web" | "gmail" | "mobile" | "dark";
@@ -48,6 +49,12 @@ export type DesignerOptions = {
 };
 
 const sodInk = new Map<string, { left: number; width: number }>();
+
+function fitEditorPreviews(root: HTMLElement): void {
+  for (const frame of Array.from(root.querySelectorAll<HTMLElement>(".sod-thumb"))) fitFrame(frame);
+  const drop = root.querySelector<HTMLElement>(".sod-drop");
+  if (drop) fitCanvas(drop);
+}
 
 function placeTabInk(root: HTMLElement): void {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -149,6 +156,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     if (showGallery) {
       wrap.append(gallery());
       placeTabInk(wrap);
+      fitEditorPreviews(wrap);
       return;
     }
     if (showHistory) {
@@ -161,6 +169,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     grid.append(toolbox(), canvas(), inspector());
     wrap.append(grid);
     placeTabInk(wrap);
+    fitEditorPreviews(wrap);
   }
 
   function topBar(): HTMLElement {
@@ -703,7 +712,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       render();
     }
   };
+  const onResize = () => fitEditorPreviews(wrap);
   window.addEventListener("keydown", onKey);
+  window.addEventListener("resize", onResize);
   render();
 
   return {
@@ -720,6 +731,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     },
     destroy() {
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
       root.replaceChildren();
     },
   };

@@ -2,6 +2,7 @@ import { parseDocument } from "../src/model/parse.ts";
 import { STARTERS, starterById } from "../src/model/starters.ts";
 import { SAMPLE_BRAND, SAMPLE_PERSON } from "../src/model/tokens.ts";
 import { renderHtml } from "../src/render/html.ts";
+import { fitFrame } from "../src/editor/fitPreview.ts";
 import { installCommandMenu, type CommandItem } from "./command.ts";
 import { CAMPAIGNS, DISCLAIMERS, FOLDERS, PEOPLE, seedSignatures, type DemoSignature } from "./data.ts";
 
@@ -118,6 +119,7 @@ function render(): void {
   app.replaceChildren(shell());
   if (state.route === "designer") mountEditor();
   placeTabInk();
+  fitVisiblePreviews();
   if (state.route === "signatures") {
     const search = document.querySelector<HTMLInputElement>(".search");
     if (search && document.activeElement !== search && state.query) {
@@ -125,6 +127,10 @@ function render(): void {
       search.setSelectionRange(state.query.length, state.query.length);
     }
   }
+}
+
+function fitVisiblePreviews(): void {
+  for (const frame of Array.from(document.querySelectorAll<HTMLElement>(".sig-hero, .thumb"))) fitFrame(frame);
 }
 
 function loadingView(): HTMLElement {
@@ -854,6 +860,7 @@ document.addEventListener("click", (event) => {
   const target = event.target;
   if (target instanceof HTMLElement && target.closest(".cmd-launch")) commandMenu.toggle();
 });
+window.addEventListener("resize", fitVisiblePreviews);
 window.addEventListener("hashchange", render);
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && state.menuId) {
