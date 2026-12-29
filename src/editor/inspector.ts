@@ -12,6 +12,9 @@ import { renderSocialInspector } from "./socialInspector.ts";
 
 export type InspectorActions = {
   patchBlock: (id: string, patch: Partial<Block>) => void;
+  commitText?: () => void;
+  advancedOpen?: boolean;
+  setAdvancedOpen?: (open: boolean) => void;
   patchRow: (id: string, patch: Partial<LayoutRow>) => void;
   patchColumn: (id: string, patch: Partial<LayoutColumn>) => void;
   setPreset: (rowId: string, preset: WidthPreset) => void;
@@ -156,7 +159,7 @@ function rowControls(pane: HTMLElement, row: LayoutRow, actions: InspectorAction
   pane.append(actionsRow);
 }
 
-function section(title: string, open: boolean, build: (body: HTMLElement) => void): HTMLElement {
+function section(title: string, open: boolean, build: (body: HTMLElement) => void): HTMLDetailsElement {
   const box = document.createElement("details");
   box.className = "sod-section";
   box.open = open;
@@ -174,12 +177,21 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
     if (selected.type === "text" || selected.type === "legal") {
       const area = el("textarea", { rows: "3" });
       area.value = selected.content;
-      area.addEventListener("change", () => actions.patchBlock(selected.id, { content: area.value }));
+      area.addEventListener("input", () => actions.patchBlock(selected.id, { content: area.value }));
+      area.addEventListener("blur", () => actions.commitText?.());
       body.append(field("Text", area));
       const tokens = el("div", { class: "sod-tokens" });
       for (const token of FIELD_TOKENS) {
         const chip = el("button", { class: "sod-token", type: "button" }, `{{${token.key}}}`);
-        chip.addEventListener("click", () => actions.patchBlock(selected.id, { content: `${selected.content}{{${token.key}}}` }));
+        chip.addEventListener("mousedown", (event) => event.preventDefault());
+        chip.addEventListener("click", () => {
+          const area = body.querySelector("textarea");
+          const base = area?.value ?? selected.content;
+          const next = `${base}{{${token.key}}}`;
+          if (area) area.value = next;
+          actions.patchBlock(selected.id, { content: next });
+          actions.commitText?.();
+        });
         tokens.append(chip);
       }
       body.append(el("p", { class: "sod-label" }, "INSERT FIELD"), tokens);
@@ -240,7 +252,7 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
       body.append(slider("Size", selected.style.fontSize, 10, 28, (fontSize) => patchStyle({ fontSize })));
     }
   }));
-  pane.append(section("Advanced", false, (body) => {
+  const advanced = section("Advanced", actions.advancedOpen === true, (body) => {
     body.append(field("Font", segment(["brand", "arial", "georgia"], selected.style.font, (font) => {
       if (font === "brand" || font === "arial" || font === "georgia") patchStyle({ font });
     })));
@@ -267,5 +279,7 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
     }
     body.append(check("Hide on reply", selected.visibility.hideOnReply, (hideOnReply) => actions.patchBlock(selected.id, { visibility: { ...selected.visibility, hideOnReply } })));
     body.append(check("Hide on mobile", selected.visibility.hideOnMobile, (hideOnMobile) => actions.patchBlock(selected.id, { visibility: { ...selected.visibility, hideOnMobile } })));
-  }));
+  });
+  advanced.addEventListener("toggle", () => actions.setAdvancedOpen?.(advanced.open));
+  pane.append(advanced);
 }

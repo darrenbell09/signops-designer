@@ -11,6 +11,7 @@ import {
   removeRow,
   setColumnWidths,
   setRowPreset,
+  shiftBlockColumn,
   siblingIndex,
 } from "./model/ops.ts";
 import { cloneDocument, parseDocument, serializeDocument } from "./model/parse.ts";
@@ -73,6 +74,7 @@ export {
   sanitizeHtml,
   setColumnWidths,
   setRowPreset,
+  shiftBlockColumn,
   siblingIndex,
   starterById,
 };

@@ -16,7 +16,8 @@ export function fitFrame(frame: HTMLElement): void {
   if (scale === 1) {
     content.style.width = "";
     content.style.transform = "";
-    frame.style.height = "";
+    const needed = content.offsetHeight + padY;
+    frame.style.height = needed > frame.clientHeight ? `${Math.ceil(needed)}px` : "";
     return;
   }
   content.style.transformOrigin = "top left";

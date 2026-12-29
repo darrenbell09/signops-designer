@@ -30,9 +30,11 @@ import type { Block, BlockType, BrandKit, DropTarget, LayoutRow, Person, RenderV
 import { renderHtml, renderRows } from "../render/html.ts";
 import { renderCanvas } from "./canvas.ts";
 import { el, isTypingTarget } from "./dom.ts";
+import { commitEdit, createEditSession, draftEdit } from "./editing.ts";
 import { fitCanvas, fitFrame } from "./fitPreview.ts";
 import { icon } from "./icons.ts";
 import { renderInspector } from "./inspector.ts";
+import { shortcutLabel } from "./platform.ts";
 
 export type PreviewMode = "outlook-desktop" | "outlook-web" | "gmail" | "mobile" | "dark";
 export type MobilePane = "blocks" | "canvas" | "style";
@@ -111,16 +113,39 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   let showGallery = options.startInGallery ?? !options.document;
   let showHistory = false;
   let showChecks = false;
+  let advancedOpen = false;
+  let savedNote = "";
+  let focusInline = false;
+  const editSession = createEditSession();
 
   const wrap = el("div", { class: "sod-root" });
   root.replaceChildren(wrap);
 
   const tree = () => activeTree(history.present, variant);
+  const commitText = () => {
+    const result = commitEdit(editSession, history.present);
+    if (result.changed && result.origin) {
+      history = {
+        past: [...history.past, result.origin].slice(-50),
+        present: history.present,
+        future: [],
+      };
+    }
+  };
   const commit = (next: SignatureDocument) => {
+    commitText();
     history = pushHistory(history, next);
+    savedNote = "";
     render();
   };
   const setTree = (next: LayoutRow[]) => commit(withTree(history.present, variant, next));
+  const draftText = (id: string, content: string) => {
+    history = { ...history, present: draftEdit(editSession, history.present, variant, id, content) };
+    const area = wrap.querySelector<HTMLTextAreaElement>(".sod-pane.right textarea");
+    if (area && document.activeElement !== area) area.value = content;
+    const inline = wrap.querySelector<HTMLElement>(".sod-inline");
+    if (inline && document.activeElement !== inline && inline.textContent !== content) inline.textContent = content;
+  };
 
   function render(): void {
     wrap.replaceChildren();
@@ -142,26 +167,38 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     wrap.append(grid);
     placeTabInk(wrap);
     fitEditorPreviews(wrap);
-    const inline = wrap.querySelector<HTMLElement>(".sod-inline");
-    if (inline) inline.focus();
-    else if (selectedId) wrap.querySelector<HTMLElement>(`[data-block="${selectedId}"]`)?.focus();
+    if (focusInline) {
+      focusInline = false;
+      const inline = wrap.querySelector<HTMLElement>(".sod-inline");
+      if (inline) {
+        inline.focus();
+        const range = document.createRange();
+        range.selectNodeContents(inline);
+        range.collapse(false);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+    }
   }
 
   function topBar(): HTMLElement {
     const bar = el("div", { class: "sod-top" });
     const title = el("h2", {}, history.present.name);
     const actions = el("div", { class: "sod-actions" });
-    const undoBtn = el("button", { class: "sod-icon-btn", type: "button", "aria-label": "Undo", "data-hint": "Undo", "data-key": "⌘Z" });
+    const undoBtn = el("button", { class: "sod-icon-btn", type: "button", "aria-label": "Undo", "data-hint": "Undo", "data-key": shortcutLabel("Z") });
     undoBtn.append(icon("undo"));
     undoBtn.disabled = history.past.length === 0;
     undoBtn.addEventListener("click", () => {
+      commitText();
       history = undo(history);
       render();
     });
-    const redoBtn = el("button", { class: "sod-icon-btn", type: "button", "aria-label": "Redo", "data-hint": "Redo", "data-key": "⇧⌘Z" });
+    const redoBtn = el("button", { class: "sod-icon-btn", type: "button", "aria-label": "Redo", "data-hint": "Redo", "data-key": shortcutLabel("redo") });
     redoBtn.append(icon("redo"));
     redoBtn.disabled = history.future.length === 0;
     redoBtn.addEventListener("click", () => {
+      commitText();
       history = redo(history);
       render();
     });
@@ -177,14 +214,24 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       mobilePane = "style";
       render();
     });
-    const saveBtn = el("button", { class: "sod-btn primary", type: "button", "aria-label": "Save", "data-hint": "Save", "data-key": "⌘S" }, "Save");
-    saveBtn.addEventListener("click", () => {
+    const saveBtn = el("button", { class: "sod-btn primary", type: "button", "aria-label": "Save", "data-hint": "Save", "data-key": shortcutLabel("S") }, "Save");
+    const persist = () => {
+      commitText();
       versions = [snapshotVersion(history.present, "Saved"), ...versions];
       options.onSave?.(serializeDocument(history.present));
-    });
+      savedNote = "Saved";
+      const note = wrap.querySelector<HTMLElement>(".sod-save-note");
+      if (note) note.textContent = savedNote;
+      else render();
+    };
+    saveBtn.addEventListener("click", persist);
     const closeBtn = el("button", { class: "sod-btn", type: "button" }, "Close");
-    closeBtn.addEventListener("click", () => options.onClose?.());
+    closeBtn.addEventListener("click", () => {
+      commitText();
+      options.onClose?.();
+    });
     actions.append(undoBtn, redoBtn, layouts, checksBtn, saveBtn, closeBtn);
+    if (savedNote) actions.append(el("span", { class: "sod-save-note", role: "status" }, savedNote));
     bar.append(title, actions);
     return bar;
   }
@@ -299,8 +346,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       });
       tile.addEventListener("click", () => {
         const block = createBlock(item.type);
-        setTree(appendBlock(tree(), block));
         selectedId = block.id;
+        focusInline = block.type === "text" || block.type === "legal";
+        setTree(appendBlock(tree(), block));
       });
       palette.append(tile);
     }
@@ -310,6 +358,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       const btn = el("button", { class: "sod-layer", type: "button" }, `Row ${index + 1} · ${row.columns.length} col`);
       btn.setAttribute("aria-selected", selectedRowId === row.id ? "true" : "false");
       btn.addEventListener("click", () => {
+        commitText();
         selectedRowId = row.id;
         selectedId = null;
         selectedColumnId = null;
@@ -335,24 +384,32 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       },
       {
         selectBlock: (id) => {
+          commitText();
           selectedId = id;
           selectedRowId = null;
           selectedColumnId = null;
+          focusInline = true;
           render();
         },
         selectRow: (id) => {
+          commitText();
           selectedRowId = id;
           selectedId = null;
           selectedColumnId = null;
           render();
         },
         selectColumn: (id) => {
+          commitText();
           selectedColumnId = id;
           selectedId = null;
           selectedRowId = null;
           render();
         },
-        editText: (id, content) => setTree(updateBlock(tree(), id, { content })),
+        draftText,
+        commitText: (id, content) => {
+          draftText(id, content);
+          commitText();
+        },
         drop: (payload, target) => applyDrop(payload, target),
         moveBlock: (id, delta) => setTree(moveBlockBy(tree(), id, delta)),
         shiftColumn: (id, delta) => setTree(shiftBlockColumn(tree(), id, delta)),
@@ -410,7 +467,21 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     const row = selectedRowId ? findRow(tree(), selectedRowId) : null;
     const columnHit = selectedColumnId ? findColumn(tree(), selectedColumnId) : null;
     renderInspector(pane, brand, selected, row ?? columnHit?.row ?? null, columnHit?.column ?? null, {
-      patchBlock: (id, patch) => setTree(updateBlock(tree(), id, patch)),
+      patchBlock: (id, patch) => {
+        const keys = Object.keys(patch);
+        if (keys.length === 1 && "content" in patch && typeof patch.content === "string") {
+          draftText(id, patch.content);
+          return;
+        }
+        setTree(updateBlock(tree(), id, patch));
+      },
+      commitText: () => {
+        commitText();
+      },
+      advancedOpen,
+      setAdvancedOpen: (open) => {
+        advancedOpen = open;
+      },
       patchRow: (id, patch) => setTree(updateRow(tree(), id, patch)),
       patchColumn: (id, patch) => setTree(updateColumn(tree(), id, patch)),
       setPreset: (rowId, preset: WidthPreset) => setTree(setRowPreset(tree(), rowId, preset)),
@@ -455,25 +526,31 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   const onKey = (event: KeyboardEvent) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
+      commitText();
       versions = [snapshotVersion(history.present, "Saved"), ...versions];
       options.onSave?.(serializeDocument(history.present));
+      savedNote = "Saved";
+      render();
       return;
     }
     if (isTypingTarget(event.target) && !(event.ctrlKey || event.metaKey)) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && event.shiftKey) {
       event.preventDefault();
+      commitText();
       history = redo(history);
       render();
       return;
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
       event.preventDefault();
+      commitText();
       history = undo(history);
       render();
       return;
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
       event.preventDefault();
+      commitText();
       history = redo(history);
       render();
       return;
@@ -553,6 +630,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       render();
     },
     save() {
+      commitText();
       return serializeDocument(history.present);
     },
     renderHtml(nextVariant = variant) {

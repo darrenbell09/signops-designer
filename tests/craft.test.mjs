@@ -53,6 +53,6 @@ test("layout canvas exposes drop zones and column splitters", () => {
 });
 
 test("mobile shell and nav can shrink inside the viewport", () => {
-  assert.match(demoCss, /\.nav\{display:flex;flex-direction:row;gap:4px;overflow:auto;padding:8px;min-width:0;max-width:100%\}/);
+  assert.match(demoCss, /\.nav\{display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;overflow:visible;padding:8px;min-width:0;max-width:100%\}/);
   assert.match(demoCss, /\.shell\{min-width:0\}/);
 });

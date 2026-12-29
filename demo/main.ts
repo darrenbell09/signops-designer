@@ -1,10 +1,12 @@
 import { parseDocument } from "../src/model/parse.ts";
-import { STARTERS, blankDocument, starterById } from "../src/model/starters.ts";
+import { STARTERS, blankDocument } from "../src/model/starters.ts";
 import { SAMPLE_BRAND, SAMPLE_PERSON } from "../src/model/tokens.ts";
 import { renderHtml } from "../src/render/html.ts";
 import { fitFrame } from "../src/editor/fitPreview.ts";
+import { shortcutLabel } from "../src/editor/platform.ts";
 import { installCommandMenu, type CommandItem } from "./command.ts";
-import { CAMPAIGNS, DISCLAIMERS, FOLDERS, PEOPLE, seedSignatures, type DemoSignature } from "./data.ts";
+import { CAMPAIGNS, DISCLAIMERS, FOLDERS, PEOPLE, seedSignatures, type DemoCampaign, type DemoDisclaimer, type DemoFolder, type DemoSignature } from "./data.ts";
+import { campaignStatus, channelMatches, testerInputError } from "./testerLogic.ts";
 
 type DesignerApi = {
   mountDesigner: (
@@ -51,16 +53,24 @@ const state = {
   query: "",
   folderId: null as string | null,
   signatures: seedSignatures(),
+  folders: FOLDERS.map((folder) => ({ ...folder })) as DemoFolder[],
+  campaigns: CAMPAIGNS.map((item) => ({ ...item })) as DemoCampaign[],
+  disclaimers: DISCLAIMERS.map((item) => ({ ...item })) as DemoDisclaimer[],
   selectedId: "sig-brand",
   menuId: null as string | null,
   testerMode: "server" as "server" | "client",
   testerFrom: PEOPLE[0]?.email ?? "",
   testerTo: "partner@external.example",
   testerRan: false,
+  testerError: "",
   designer: null as { save: () => string; destroy: () => void } | null,
   loading: true,
   error: "",
   openGallery: false,
+  draft: null as DemoSignature | null,
+  rulesTab: "Overview",
+  deleted: null as { signature: DemoSignature; index: number } | null,
+  notice: "",
 };
 
 function esc(value: string): string {
@@ -101,7 +111,27 @@ function openSignature(id: string): void {
 }
 
 function selected(): DemoSignature | undefined {
-  return state.signatures.find((item) => item.id === state.selectedId);
+  return state.signatures.find((item) => item.id === state.selectedId) ?? (state.draft?.id === state.selectedId ? state.draft : undefined);
+}
+
+function startCreate(): void {
+  const doc = blankDocument("New signature");
+  const id = `sig-${Date.now().toString(36)}`;
+  state.draft = {
+    id,
+    name: "New signature",
+    folderId: state.folderId,
+    senders: "Everyone",
+    channel: "Server-side · Microsoft 365",
+    alwaysActive: true,
+    recipients: "Any recipient",
+    enabled: false,
+    exceptions: "",
+    document: { ...doc, id, name: "New signature" },
+  };
+  state.selectedId = id;
+  state.openGallery = true;
+  go("designer");
 }
 
 function visibleSignatures(): DemoSignature[] {
@@ -203,7 +233,7 @@ function topBar(): HTMLElement {
       <img src="./assets/logo.svg" width="32" height="32" alt="" />
       <div><strong>SignOps</strong><span>Northline Instruments · prototype</span></div>
     </div>
-    <div class="top-meta"><button type="button" class="cmd-launch" aria-label="Jump to" data-hint="Command menu" data-key="⌘K">Jump to</button><span class="badge ok">Healthy</span><span class="meta">218 / 230 licensed users covered</span></div>
+    <div class="top-meta"><button type="button" class="cmd-launch" aria-label="Jump to" data-hint="Command menu" data-key="${shortcutLabel("K")}">Jump to</button><span class="badge ok">Healthy</span><span class="meta">218 / 230 licensed users covered</span></div>
   `;
   return top;
 }
@@ -248,7 +278,7 @@ function nav(): HTMLElement {
 
 function main(): HTMLElement {
   const mainEl = document.createElement("main");
-  mainEl.className = "main";
+  mainEl.className = state.route === "designer" ? "main designer-main" : "main";
   switch (state.route) {
     case "home":
       mainEl.append(homeView());
@@ -403,13 +433,13 @@ function homeView(): HTMLElement {
   shortcuts.append(shortcutTitle, shortcutCopy);
   const row = document.createElement("div");
   row.className = "row";
-  for (const [label, route] of [
-    ["Create signature", "signatures"],
-    ["Run tester", "tester"],
-    ["Disclaimers", "disclaimers"],
+  for (const [label, run] of [
+    ["Create signature", () => startCreate()],
+    ["Run tester", () => go("tester")],
+    ["Disclaimers", () => go("disclaimers")],
   ] as const) {
     const btn = button(label);
-    btn.addEventListener("click", () => go(route));
+    btn.addEventListener("click", () => run());
     row.append(btn);
   }
   shortcuts.append(row);
@@ -421,47 +451,61 @@ function homeView(): HTMLElement {
 function signaturesView(): HTMLElement {
   const box = document.createElement("div");
   const create = button("Create Signature", "primary");
-  create.addEventListener("click", () => {
-    const doc = blankDocument("New signature");
-    const id = `sig-${Date.now().toString(36)}`;
-    state.signatures.unshift({
-      id,
-      name: "New signature",
-      folderId: state.folderId,
-      senders: "Everyone",
-      channel: "Server-side · Microsoft 365",
-      alwaysActive: true,
-      recipients: "Any recipient",
-      enabled: false,
-      document: { ...doc, id, name: "New signature" },
-    });
-    state.selectedId = id;
-    state.openGallery = true;
-    go("designer");
-  });
+  create.addEventListener("click", () => startCreate());
   const importBtn = button("Import Signature");
-  importBtn.addEventListener("click", () => {
-    window.alert("Prototype import accepts a SignOps JSON document. A sample signature was added.");
-    const doc = starterById("minimal");
-    const id = `sig-${Date.now().toString(36)}`;
-    state.signatures.push({
-      id,
-      name: "Imported minimal signature",
-      folderId: state.folderId,
-      senders: "Everyone",
-      channel: "Client-side · Microsoft 365",
-      alwaysActive: true,
-      recipients: "Any recipient",
-      enabled: false,
-      document: { ...doc, id, name: "Imported minimal signature" },
+  const importInput = document.createElement("input");
+  importInput.type = "file";
+  importInput.accept = "application/json,.json";
+  importInput.hidden = true;
+  importInput.setAttribute("aria-label", "Import signature file");
+  importBtn.addEventListener("click", () => importInput.click());
+  importInput.addEventListener("change", () => {
+    const file = importInput.files?.[0];
+    if (!file) return;
+    file.text().then((text) => {
+      const doc = parseDocument(JSON.parse(text));
+      const id = `sig-${Date.now().toString(36)}`;
+      state.signatures.push({
+        id,
+        name: doc.name || "Imported signature",
+        folderId: state.folderId,
+        senders: "Everyone",
+        channel: "Client-side · Microsoft 365",
+        alwaysActive: true,
+        recipients: "Any recipient",
+        enabled: false,
+        exceptions: "",
+        document: { ...doc, id, name: doc.name || "Imported signature" },
+      });
+      state.notice = "Signature imported.";
+      render();
+    }).catch(() => {
+      state.notice = "That file is not a SignOps signature document.";
+      render();
     });
-    render();
   });
   const folderBtn = button("Create Folder");
   folderBtn.addEventListener("click", () => {
-    window.alert("Sales layouts already exists in this sample tenant. Open it from the list after moving a signature.");
+    const name = window.prompt("Folder name");
+    if (!name?.trim()) return;
+    state.folders.push({ id: `folder-${Date.now().toString(36)}`, name: name.trim() });
+    render();
   });
-  box.append(head("Signatures", "Signatures are displayed below in the order in which they are evaluated.", [create, importBtn, folderBtn]));
+  box.append(head("Signatures", "Signatures are displayed below in the order in which they are evaluated.", [create, importBtn, folderBtn, importInput]));
+  if (state.notice) box.append($(`<div class="panel" role="status">${esc(state.notice)}</div>`));
+  if (state.deleted) {
+    const undo = button("Undo delete", "primary");
+    undo.addEventListener("click", () => {
+      if (!state.deleted) return;
+      state.signatures.splice(state.deleted.index, 0, state.deleted.signature);
+      state.deleted = null;
+      render();
+    });
+    const bar = document.createElement("div");
+    bar.className = "panel row";
+    bar.append(document.createTextNode("Signature deleted."), undo);
+    box.append(bar);
+  }
   const tabs = document.createElement("div");
   tabs.className = "tabs tab-track";
   for (const [id, label] of [
@@ -475,6 +519,7 @@ function signaturesView(): HTMLElement {
     tab.textContent = label;
     tab.addEventListener("click", () => {
       state.tab = id;
+      if (id === "all") state.folderId = null;
       render();
     });
     tabs.append(tab);
@@ -514,7 +559,9 @@ function signaturesView(): HTMLElement {
       row.className = "panel row";
       row.append(document.createTextNode(`${index + 1}. ${sig.name}`));
       const up = button("Move up");
+      const down = button("Move down");
       up.disabled = index === 0;
+      down.disabled = index === state.signatures.length - 1;
       up.addEventListener("click", () => {
         const prev = state.signatures[index - 1];
         if (!prev) return;
@@ -522,14 +569,21 @@ function signaturesView(): HTMLElement {
         state.signatures[index] = prev;
         render();
       });
-      row.append(up);
+      down.addEventListener("click", () => {
+        const next = state.signatures[index + 1];
+        if (!next) return;
+        state.signatures[index + 1] = sig;
+        state.signatures[index] = next;
+        render();
+      });
+      row.append(up, down);
       list.append(row);
     });
     box.append(list);
     return box;
   }
   if (!state.folderId) {
-    for (const folder of FOLDERS) {
+    for (const folder of state.folders) {
       const card = document.createElement("div");
       card.className = "panel row";
       card.innerHTML = `<strong>${esc(folder.name)}</strong><span class="badge">Folder</span>`;
@@ -643,10 +697,14 @@ function exportSig(sig: DemoSignature): void {
   a.click();
   URL.revokeObjectURL(url);
   state.menuId = null;
+  render();
 }
 
 function deleteSig(sig: DemoSignature): void {
+  if (!window.confirm(`Delete ${sig.name}?`)) return;
+  const index = state.signatures.findIndex((item) => item.id === sig.id);
   state.signatures = state.signatures.filter((item) => item.id !== sig.id);
+  state.deleted = index >= 0 ? { signature: sig, index } : null;
   state.menuId = null;
   render();
 }
@@ -687,8 +745,13 @@ function mountEditor(): void {
       onSave(json) {
         sig.document = parseDocument(JSON.parse(json));
         sig.name = sig.document.name;
+        if (state.draft?.id === sig.id) {
+          state.signatures.unshift(sig);
+          state.draft = null;
+        }
       },
       onClose() {
+        if (state.draft?.id === sig.id) state.draft = null;
         go("signatures");
       },
     });
@@ -717,33 +780,23 @@ function rulesView(): HTMLElement {
   for (const label of tabs) {
     const tab = document.createElement("button");
     tab.type = "button";
-    tab.className = "tab";
+    tab.className = `tab${state.rulesTab === label ? " active" : ""}`;
     tab.textContent = label;
+    tab.addEventListener("click", () => {
+      const current = box.querySelector<HTMLElement>(".panel");
+      if (current) applyRules(sig, current);
+      state.rulesTab = label;
+      render();
+    });
     tabRow.append(tab);
   }
   box.append(tabRow);
   const panel = document.createElement("div");
   panel.className = "panel";
-  panel.innerHTML = `
-    <div class="thumb">${thumb(sig)}</div>
-    <label class="field">Senders <input value="${esc(sig.senders)}" /></label>
-    <label class="field">Recipients
-      <select>
-        <option ${sig.recipients === "Any recipient" ? "selected" : ""}>Any recipient</option>
-        <option ${sig.recipients === "External recipients" ? "selected" : ""}>External recipients</option>
-        <option>Internal only</option>
-      </select>
-    </label>
-    <label class="field">Date and time <input value="${sig.alwaysActive ? "Always Active" : "Date range applies"}" /></label>
-    <label class="field">Enable <select><option>${sig.enabled ? "Enabled" : "Not applied"}</option></select></label>
-    <p class="meta">Changes stay in this browser session. Save is simulated.</p>
-  `;
+  panel.append(rulesPanel(sig));
   const save = button("Save", "primary");
   save.addEventListener("click", () => {
-    const sender = panel.querySelector("input");
-    const recipient = panel.querySelector("select");
-    if (sender) sig.senders = sender.value;
-    if (recipient) sig.recipients = recipient.value;
+    applyRules(sig, panel);
     go("signatures");
   });
   panel.append(save);
@@ -751,11 +804,56 @@ function rulesView(): HTMLElement {
   return box;
 }
 
+function rulesPanel(sig: DemoSignature): HTMLElement {
+  const panel = document.createElement("div");
+  switch (state.rulesTab) {
+    case "Overview":
+      panel.innerHTML = `<div class="thumb">${thumb(sig)}</div><p class="meta">Senders: ${esc(sig.senders)}. Recipients: ${esc(sig.recipients)}. ${sig.enabled ? "Enabled" : "Not applied"}.</p>`;
+      break;
+    case "Senders":
+      panel.innerHTML = `<label class="field">Senders <input data-rule="senders" value="${esc(sig.senders)}" /></label>`;
+      break;
+    case "Exceptions":
+      panel.innerHTML = `<label class="field">Do not apply to <input data-rule="exceptions" value="${esc(sig.exceptions)}" placeholder="name or group" /></label><p class="meta">Exceptions skip this signature for the named people.</p>`;
+      break;
+    case "Recipients":
+      panel.innerHTML = `<label class="field">Recipients <select data-rule="recipients"><option ${sig.recipients === "Any recipient" ? "selected" : ""}>Any recipient</option><option ${sig.recipients === "External recipients" ? "selected" : ""}>External recipients</option><option ${sig.recipients === "Internal only" ? "selected" : ""}>Internal only</option></select></label>`;
+      break;
+    case "Date/Time":
+      panel.innerHTML = `<label class="field">Schedule <select data-rule="schedule"><option ${sig.alwaysActive ? "selected" : ""}>Always Active</option><option ${sig.alwaysActive ? "" : "selected"}>Date range applies</option></select></label>`;
+      break;
+    case "Advanced Rules":
+      panel.innerHTML = `<label class="field">Channel <select data-rule="channel"><option ${sig.channel.startsWith("Server-side") ? "selected" : ""}>Server-side · Microsoft 365</option><option ${sig.channel.startsWith("Client-side") ? "selected" : ""}>Client-side · Microsoft 365</option></select></label>`;
+      break;
+    case "Enable":
+      panel.innerHTML = `<label class="field">Enable <select data-rule="enabled"><option value="on" ${sig.enabled ? "selected" : ""}>Enabled</option><option value="off" ${sig.enabled ? "" : "selected"}>Not applied</option></select></label>`;
+      break;
+    default:
+      panel.innerHTML = `<p class="meta">Choose a rules tab.</p>`;
+  }
+  return panel;
+}
+
+function applyRules(sig: DemoSignature, panel: HTMLElement): void {
+  const senders = panel.querySelector<HTMLInputElement>("[data-rule=senders]");
+  const recipients = panel.querySelector<HTMLSelectElement>("[data-rule=recipients]");
+  const schedule = panel.querySelector<HTMLSelectElement>("[data-rule=schedule]");
+  const channel = panel.querySelector<HTMLSelectElement>("[data-rule=channel]");
+  const enabled = panel.querySelector<HTMLSelectElement>("[data-rule=enabled]");
+  const exceptions = panel.querySelector<HTMLInputElement>("[data-rule=exceptions]");
+  if (senders) sig.senders = senders.value;
+  if (exceptions) sig.exceptions = exceptions.value;
+  if (recipients) sig.recipients = recipients.value;
+  if (schedule) sig.alwaysActive = schedule.value === "Always Active";
+  if (channel) sig.channel = channel.value;
+  if (enabled) sig.enabled = enabled.value === "on";
+}
+
 function disclaimersView(): HTMLElement {
   const box = document.createElement("div");
   const create = button("Create Disclaimer", "primary");
   create.addEventListener("click", () => {
-    DISCLAIMERS.push({
+    state.disclaimers.push({
       id: `disc-${Date.now().toString(36)}`,
       name: "New disclaimer",
       text: "Plain-text notice for outbound mail.",
@@ -765,10 +863,27 @@ function disclaimersView(): HTMLElement {
     render();
   });
   box.append(head("Disclaimers", "Plain-text notices applied after the signature.", [create]));
-  for (const item of DISCLAIMERS) {
+  for (const item of state.disclaimers) {
     const card = document.createElement("div");
     card.className = "panel";
-    card.innerHTML = `<strong>${esc(item.name)}</strong> <span class="badge ${item.status === "Live" ? "ok" : ""}">${esc(item.status)}</span><p>${esc(item.text)}</p><div class="meta">${esc(item.recipients)}</div>`;
+    const name = document.createElement("input");
+    name.value = item.name;
+    name.setAttribute("aria-label", "Disclaimer name");
+    name.addEventListener("change", () => {
+      item.name = name.value;
+    });
+    const text = document.createElement("textarea");
+    text.value = item.text;
+    text.setAttribute("aria-label", "Disclaimer text");
+    text.addEventListener("change", () => {
+      item.text = text.value;
+    });
+    const remove = button("Delete", "danger");
+    remove.addEventListener("click", () => {
+      state.disclaimers = state.disclaimers.filter((entry) => entry.id !== item.id);
+      render();
+    });
+    card.append(name, document.createTextNode(` ${item.status} `), text, remove);
     box.append(card);
   }
   return box;
@@ -778,18 +893,33 @@ function campaignsView(): HTMLElement {
   const box = document.createElement("div");
   const create = button("Create Campaign", "primary");
   create.addEventListener("click", () => {
-    CAMPAIGNS.push({
+    state.campaigns.push({
       id: `camp-${Date.now().toString(36)}`,
       name: "New campaign",
       label: "Read the update",
       status: "Scheduled",
-      window: "Next quarter",
+      window: "1 Jan 2027 – 31 Mar 2027",
     });
     render();
   });
   box.append(head("Campaigns", "Time-boxed banners appended after a signature.", [create]));
-  for (const item of CAMPAIGNS) {
-    box.append($(`<div class="panel"><strong>${esc(item.name)}</strong> <span class="badge">${esc(item.status)}</span><p>${esc(item.label)}</p><div class="meta">${esc(item.window)}</div></div>`));
+  for (const item of state.campaigns) {
+    const status = campaignStatus(item.window);
+    const card = document.createElement("div");
+    card.className = "panel";
+    const name = document.createElement("input");
+    name.value = item.name;
+    name.setAttribute("aria-label", "Campaign name");
+    name.addEventListener("change", () => {
+      item.name = name.value;
+    });
+    const remove = button("Delete", "danger");
+    remove.addEventListener("click", () => {
+      state.campaigns = state.campaigns.filter((entry) => entry.id !== item.id);
+      render();
+    });
+    card.append(name, $(`<span class="badge ${status === "Live" ? "ok" : ""}">${esc(status)}</span>`), $(`<p>${esc(item.label)}</p><div class="meta">${esc(item.window)}</div>`), remove);
+    box.append(card);
   }
   return box;
 }
@@ -808,6 +938,10 @@ function testerView(): HTMLElement {
     tab.className = `tab${state.testerMode === id ? " active" : ""}`;
     tab.textContent = label;
     tab.addEventListener("click", () => {
+      const from = document.querySelector<HTMLInputElement>("#from");
+      const to = document.querySelector<HTMLInputElement>("#to");
+      if (from) state.testerFrom = from.value;
+      if (to) state.testerTo = to.value;
       state.testerMode = id;
       render();
     });
@@ -826,11 +960,13 @@ function testerView(): HTMLElement {
     const to = form.querySelector("#to") as HTMLInputElement | null;
     state.testerFrom = from?.value ?? "";
     state.testerTo = to?.value ?? "";
-    state.testerRan = true;
+    state.testerError = testerInputError(state.testerFrom, state.testerTo);
+    state.testerRan = !state.testerError;
     render();
   });
   form.append(run);
   box.append(form);
+  if (state.testerError) box.append($(`<div class="panel error" role="alert">${esc(state.testerError)}</div>`));
   if (state.testerRan) box.append(testerResults());
   return box;
 }
@@ -842,17 +978,18 @@ function testerResults(): HTMLElement {
   for (const sig of state.signatures.filter((item) => item.folderId === null)) {
     const senderOk = sig.senders === "Everyone" || sig.senders.toLowerCase().includes("maya") && state.testerFrom.includes("maya") || sig.senders.toLowerCase().includes(state.testerFrom.split("@")[0] ?? "");
     const recipientOk = sig.recipients === "Any recipient" || (sig.recipients === "External recipients" && external);
-    const applied = sig.enabled && senderOk && recipientOk;
+    const channelOk = channelMatches(sig.channel, state.testerMode);
+    const applied = sig.enabled && senderOk && recipientOk && channelOk;
     const row = document.createElement("div");
     row.className = "result";
     row.innerHTML = `
       <strong>${esc(sig.name)}</strong>
       <div class="${applied ? "ok" : "fail"}">${applied ? "Signature applied" : "Signature not applied"}</div>
-      <div class="meta">Enabled: ${sig.enabled ? "pass" : "fail"} · Senders: ${senderOk ? "pass" : "fail"} · Recipients: ${recipientOk ? "pass" : "fail"} · Date/Time: pass</div>
+      <div class="meta">Enabled: ${sig.enabled ? "pass" : "fail"} · Senders: ${senderOk ? "pass" : "fail"} · Recipients: ${recipientOk ? "pass" : "fail"} · Channel: ${channelOk ? "pass" : "fail"} · Date/Time: pass</div>
     `;
     box.append(row);
   }
-  for (const item of DISCLAIMERS) {
+  for (const item of state.disclaimers) {
     box.append($(`<div class="result"><strong>${esc(item.name)}</strong><div class="${item.status === "Live" ? "ok" : "fail"}">${item.status === "Live" ? "Disclaimer applied" : "Disclaimer not applied"}</div></div>`));
   }
   return box;

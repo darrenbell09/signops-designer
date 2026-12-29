@@ -9,7 +9,8 @@ export type CanvasActions = {
   selectBlock: (id: string) => void;
   selectRow: (id: string) => void;
   selectColumn: (id: string) => void;
-  editText: (id: string, content: string) => void;
+  draftText: (id: string, content: string) => void;
+  commitText: (id: string, content: string) => void;
   drop: (payload: string, target: DropTarget) => void;
   moveBlock: (id: string, delta: number) => void;
   shiftColumn: (id: string, delta: number) => void;
@@ -116,6 +117,7 @@ function renderRow(row: LayoutRow, rowIndex: number, state: CanvasState, actions
     col.addEventListener("click", (event) => {
       if (event.target === col) actions.selectColumn(column.id);
     });
+    markDrop(col, { kind: "stack", columnId: column.id, index: column.blocks.length }, actions);
     col.append(insertion("Drop at start of column", { kind: "stack", columnId: column.id, index: 0 }, actions));
     column.blocks.forEach((block, blockIndex) => {
       col.append(renderBlock(block, state, actions));
@@ -171,9 +173,10 @@ function divider(row: LayoutRow, index: number, cols: HTMLElement, actions: Canv
 
 function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): HTMLElement {
   const selected = state.selectedId === block.id;
+  const editing = selected && (block.type === "text" || block.type === "legal");
   const card = el("div", {
     class: `sod-block${selected ? " selected" : ""}`,
-    draggable: "true",
+    draggable: editing ? "false" : "true",
     tabindex: "0",
     "data-block": block.id,
   });
@@ -190,9 +193,13 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
   card.setAttribute("aria-label", `${block.type} block`);
   card.addEventListener("click", (event) => {
     event.stopPropagation();
+    const target = event.target;
+    if (target instanceof HTMLElement && target.closest("a")) event.preventDefault();
+    if (selected) return;
     actions.selectBlock(block.id);
   });
   card.addEventListener("keydown", (event) => {
+    if (event.target !== card) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       actions.selectBlock(block.id);
@@ -203,23 +210,26 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
   markDrop(besideLeft, { kind: "beside", blockId: block.id, side: "left" }, actions);
   markDrop(besideRight, { kind: "beside", blockId: block.id, side: "right" }, actions);
   const body = el("div", { class: "sod-block-body" });
-  if ((block.type === "text" || block.type === "legal") && selected) {
+  if (editing) {
     const edit = el("div", { class: "sod-inline", contenteditable: "true", role: "textbox", "aria-label": "Edit text" });
     edit.textContent = block.content;
+    const publish = () => actions.draftText(block.id, edit.textContent ?? "");
     edit.addEventListener("click", (event) => event.stopPropagation());
+    edit.addEventListener("input", publish);
     edit.addEventListener("paste", (event) => {
       event.preventDefault();
       const text = event.clipboardData?.getData("text/plain") ?? "";
       const selection = window.getSelection();
       if (!selection || selection.rangeCount === 0) {
         edit.textContent = `${edit.textContent ?? ""}${text}`;
-        return;
+      } else {
+        selection.deleteFromDocument();
+        selection.getRangeAt(0).insertNode(document.createTextNode(text));
+        selection.collapseToEnd();
       }
-      selection.deleteFromDocument();
-      selection.getRangeAt(0).insertNode(document.createTextNode(text));
-      selection.collapseToEnd();
+      publish();
     });
-    edit.addEventListener("blur", () => actions.editText(block.id, edit.textContent ?? ""));
+    edit.addEventListener("blur", () => actions.commitText(block.id, edit.textContent ?? ""));
     body.append(edit);
     const tokens = el("div", { class: "sod-tokens sod-inline-tokens" });
     for (const token of FIELD_TOKENS.slice(0, 4)) {
@@ -227,7 +237,10 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
       chip.addEventListener("mousedown", (event) => event.preventDefault());
       chip.addEventListener("click", (event) => {
         event.stopPropagation();
-        actions.editText(block.id, `${edit.textContent ?? ""}${`{{${token.key}}`}`);
+        const next = `${edit.textContent ?? ""}{{${token.key}}}`;
+        edit.textContent = next;
+        actions.draftText(block.id, next);
+        edit.focus();
       });
       tokens.append(chip);
     }

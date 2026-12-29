@@ -270,7 +270,7 @@ export function shiftBlockColumn(rows: LayoutRow[], id: string, delta: number): 
     const stripped = columns.map((column) =>
       column.id === source.id ? { ...column, blocks: column.blocks.filter((item) => item.id !== id) } : column,
     );
-    return rows.map((item, index) => (index === at.rowIndex ? normalizeRow({ ...item, columns: stripped }) : item));
+    return rows.map((item, index) => (index === at.rowIndex ? pruneEmptyColumns(normalizeRow({ ...item, columns: stripped })) : item));
   }
   const dest = row.columns[destIndex];
   if (!dest) return rows;
@@ -284,7 +284,13 @@ export function shiftBlockColumn(rows: LayoutRow[], id: string, delta: number): 
         return column;
       }),
     };
-  }).map(normalizeRow).filter((item) => item.columns.some((column) => column.blocks.length > 0));
+  }).map((item) => pruneEmptyColumns(normalizeRow(item))).filter((item) => item.columns.some((column) => column.blocks.length > 0));
+}
+
+function pruneEmptyColumns(row: LayoutRow): LayoutRow {
+  const kept = row.columns.filter((column) => column.blocks.length > 0);
+  if (!kept.length || kept.length === row.columns.length) return row;
+  return normalizeRow({ ...row, columns: kept });
 }
 
 function normalizeRow(row: LayoutRow): LayoutRow {

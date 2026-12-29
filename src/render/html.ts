@@ -38,7 +38,7 @@ function safeFontStack(value: string): string {
 function colorOf(brand: BrandKit, key: Block["style"]["color"], appearance: RenderAppearance): string {
   switch (key) {
     case "primary":
-      return safeHex(brand.primary, "#0F766E");
+      return appearance === "dark" ? "#7DD3C7" : safeHex(brand.primary, "#0F766E");
     case "accent":
       return safeHex(brand.accent, "#C45C26");
     case "muted":
@@ -175,7 +175,8 @@ function renderBlock(block: Block, paint: Paint): string {
         })
         .filter(Boolean);
       if (!parts.length) return "";
-      return parts.join(block.layout === "stack" ? "<br />" : escapeHtml(block.separator));
+      const separator = block.separator.replaceAll(" ", "\u00a0") || "\u00a0·\u00a0";
+      return parts.join(block.layout === "stack" ? "<br />" : escapeHtml(separator));
     }
     case "social":
       return renderSocialBlock(block, paint.person, paint.brand, paint.appearance);

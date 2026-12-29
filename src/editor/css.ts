@@ -1,5 +1,5 @@
 export const DESIGNER_CSS = `
-.sod-root{--sod-line:rgba(17,24,28,.08);--sod-ease:140ms cubic-bezier(.2,.8,.2,1);--sod-spring:220ms cubic-bezier(.16,1,.3,1);font:13px/1.45 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#11181C;background:#F7F7F8;border:0;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--sod-line),0 8px 24px rgba(17,24,28,.06);width:100%;max-width:100%;min-width:0}
+.sod-root{--sod-line:rgba(17,24,28,.08);--sod-ease:140ms cubic-bezier(.2,.8,.2,1);--sod-spring:220ms cubic-bezier(.16,1,.3,1);container-type:inline-size;font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#11181C;background:#F7F7F8;border:0;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--sod-line),0 8px 24px rgba(17,24,28,.06);width:100%;max-width:100%;min-width:0}
 .sod-top,.sod-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;background:rgba(255,255,255,.78);backdrop-filter:blur(16px)}
 .sod-top{box-shadow:0 1px 0 var(--sod-line)}
 .sod-top h2{margin:0;font-size:15px;font-weight:600;letter-spacing:-0.03em}
@@ -59,7 +59,10 @@ export const DESIGNER_CSS = `
 .sod-layout-col.selected{box-shadow:0 0 0 1px rgba(15,118,110,.45)}
 .sod-split{width:8px;border:0;border-radius:4px;background:transparent;cursor:col-resize;padding:0}
 .sod-split:hover,.sod-split:focus-visible{background:rgba(15,118,110,.35)}
-.sod-block{position:relative;display:grid;grid-template-columns:8px minmax(0,1fr) 8px;gap:2px;padding:4px;border-radius:6px;cursor:pointer}
+.sod-block{position:relative;display:grid;grid-template-columns:8px minmax(0,1fr) 8px;grid-template-areas:"left body right" "mini mini mini" "keys keys keys";gap:2px;padding:4px;border-radius:6px;cursor:pointer}
+.sod-beside.left{grid-area:left}
+.sod-beside.right{grid-area:right}
+.sod-block-body{grid-area:body}
 .sod-block:hover{background:rgba(17,24,28,.03)}
 .sod-block.selected{background:#fff;box-shadow:0 0 0 1px #0F766E;align-items:start}
 .sod-block.dragging{opacity:.45}
@@ -67,10 +70,11 @@ export const DESIGNER_CSS = `
 .sod-block-body{min-width:0;overflow:hidden}
 .sod-inline{min-height:22px;padding:2px 4px;border-radius:4px;outline:none;box-shadow:0 0 0 1px #0F766E;background:#fff;white-space:pre-wrap}
 .sod-inline-tokens{margin-top:6px;max-height:48px;overflow:auto}
-.sod-mini{display:none;position:absolute;top:-12px;right:4px;z-index:5;gap:2px;padding:3px;background:rgba(255,255,255,.72);backdrop-filter:blur(16px);border-radius:6px;box-shadow:0 0 0 1px var(--sod-line),0 8px 20px rgba(17,24,28,.06)}
+.sod-mini{display:none;grid-area:mini;justify-self:end;position:static;z-index:2;gap:2px;margin-top:4px;padding:3px;background:#fff;border-radius:6px;box-shadow:0 0 0 1px var(--sod-line)}
 .sod-block.selected > .sod-mini{display:flex;animation:sod-pop 180ms var(--sod-spring) both}
 .sod-mini button{display:flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 4px;border:0;border-radius:4px;background:transparent;cursor:pointer;font:600 11px "IBM Plex Sans",system-ui,sans-serif;color:#11181C}
-.sod-key-moves{grid-column:1 / -1;padding:4px 8px 2px}
+.sod-key-moves{grid-area:keys;padding:4px 8px 2px}
+.sod-save-note{font-size:12px;color:#0F766E;font-weight:500}
 .sod-key-moves .sod-btn{height:24px;font-size:11px}
 @keyframes sod-pop{from{opacity:0;transform:translateY(4px) scale(.96)}to{opacity:1;transform:none}}
 .sod-field{display:flex;flex-direction:column;gap:6px;margin:0 0 10px;font-size:12px;color:#52525B}
@@ -125,5 +129,11 @@ export const DESIGNER_CSS = `
   .sod-gallery{grid-template-columns:minmax(0,1fr)}
   .sod-layout-cols{grid-template-columns:1fr!important}
   .sod-split{display:none}
+}
+@container (max-width:860px){
+  .sod-grid,.sod-history{grid-template-columns:1fr}
+  .sod-mobile-tabs{display:flex}
+  .sod-grid[data-pane="blocks"] .sod-canvas,.sod-grid[data-pane="blocks"] .sod-pane.right,.sod-grid[data-pane="canvas"] .sod-pane.left,.sod-grid[data-pane="canvas"] .sod-pane.right,.sod-grid[data-pane="style"] .sod-pane.left,.sod-grid[data-pane="style"] .sod-canvas{display:none}
+  .sod-gallery{grid-template-columns:minmax(0,1fr)}
 }
 `;

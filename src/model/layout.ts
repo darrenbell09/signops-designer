@@ -71,7 +71,19 @@ export function applyWidthPreset(row: LayoutRow, preset: WidthPreset): LayoutRow
   if (overflow.length && last) {
     columns[columns.length - 1] = { ...last, blocks: [...last.blocks, ...overflow] };
   }
-  return { ...row, columns };
+  return { ...row, columns: distributeEmptyColumns(columns) };
+}
+
+function distributeEmptyColumns(columns: LayoutColumn[]): LayoutColumn[] {
+  if (columns.length < 2 || !columns.some((column) => column.blocks.length === 0)) return columns;
+  const blocks = columns.flatMap((column) => column.blocks);
+  if (blocks.length < 2) return columns;
+  const next = columns.map((column) => ({ ...column, blocks: [] as Block[] }));
+  blocks.forEach((block, index) => {
+    const slot = Math.min(next.length - 1, Math.floor((index * next.length) / blocks.length));
+    next[slot]?.blocks.push(block);
+  });
+  return next;
 }
 
 export function walkBlocks(rows: LayoutRow[], visit: (block: Block, row: LayoutRow, column: LayoutColumn) => void): void {

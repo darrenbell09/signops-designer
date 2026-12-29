@@ -10,6 +10,7 @@ export type DemoSignature = {
   alwaysActive: boolean;
   recipients: string;
   enabled: boolean;
+  exceptions: string;
   document: SignatureDocument;
 };
 
@@ -48,6 +49,7 @@ export function seedSignatures(): DemoSignature[] {
       alwaysActive: true,
       recipients: "External recipients",
       enabled: true,
+      exceptions: "",
       document: { ...starterById("classic"), id: "sig-brand", name: "Brand kit signature" },
     },
     {
@@ -59,6 +61,7 @@ export function seedSignatures(): DemoSignature[] {
       alwaysActive: true,
       recipients: "Any recipient",
       enabled: true,
+      exceptions: "",
       document: { ...starterById("promo"), id: "sig-banner", name: "Email signature with banner" },
     },
     {
@@ -70,6 +73,7 @@ export function seedSignatures(): DemoSignature[] {
       alwaysActive: true,
       recipients: "Any recipient",
       enabled: true,
+      exceptions: "",
       document: { ...starterById("compact"), id: "sig-reply", name: "Reply signature" },
     },
   ];

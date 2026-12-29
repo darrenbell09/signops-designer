@@ -52,7 +52,7 @@ export function socialIconSrc(item: SocialItem, block: SocialBlock, appearance: 
   const network = item.network;
   switch (block.iconStyle) {
     case "brand":
-      if (appearance === "dark" && DARK_BRANDS.has(network)) return `./assets/social/white/${network}.png`;
+      if (appearance === "dark" && (DARK_BRANDS.has(network) || network === "website")) return `./assets/social/white/${network}.png`;
       return `./assets/social/brand/${network}.png`;
     case "mono":
       return `./assets/social/mono/${monoFolder(block.color, appearance)}/${network}.png`;
