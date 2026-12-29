@@ -161,7 +161,7 @@ SignOps at `6984580` is a working IT console. It does not yet follow this inform
 - Left-rail destinations and signatures-list card anatomy.
 - Create from an original template gallery, edit design, manage rules.
 - Designer regions: toolbox, canvas, properties, live preview, undo/redo, save.
-- Directory field tokens, brand kit styling, reply versus new-message layouts.
+- Directory field tokens, brand kit colors and fonts, reply versus new-message layouts.
 - Client preview switcher labelled as simulation, including dark mode.
 - Deliverability warnings, including dark logo on a transparent background.
 - Disclaimers, tester, and rules flows with fake data.

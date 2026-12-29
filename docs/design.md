@@ -45,7 +45,7 @@ Images must be `https:` or empty. `javascript:`, `data:`, and event attributes n
 
 - Toolbox drag or click adds a block.
 - Canvas selection drives the inspector.
-- Inline edit on text and legal blocks. `{{` opens the token picker.
+- Inline edit on text and legal blocks. The inspector token chips insert `{{field}}` values.
 - Undo/redo is a snapshot stack for the session.
 - Version history stores named snapshots in memory for the prototype. Hosts persist JSON.
 - Preview modes: Outlook desktop, Outlook web, Gmail, mobile, dark mode. Each is labelled as a simulation.
@@ -66,5 +66,5 @@ The demo and library ship as static files. Pages use `script-src 'self'` and `fo
 
 - User HTML, image URLs, and imported JSON are untrusted.
 - The sanitizer is on the render path, not only in the editor.
-- The prototype stores demo state in `localStorage`. That is acceptable for fake data only.
+- The prototype keeps demo edits in memory for the session.
 - Test-send is a local preview. It does not send mail.

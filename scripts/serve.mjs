@@ -26,7 +26,7 @@ const server = createServer((req, res) => {
   res.writeHead(200, {
     "content-type": types[extname(file)] ?? "application/octet-stream",
     "content-security-policy":
-      "default-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'",
+      "default-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'",
   });
   createReadStream(file).pipe(res);
 });

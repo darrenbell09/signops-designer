@@ -113,7 +113,14 @@ function parseTree(value: unknown, label: string): Block[] {
 }
 
 export function parseDocument(value: unknown): SignatureDocument {
-  const raw = typeof value === "string" ? JSON.parse(value) as unknown : value;
+  let raw: unknown = value;
+  if (typeof value === "string") {
+    try {
+      raw = JSON.parse(value) as unknown;
+    } catch {
+      throw new DocumentError("Document JSON is invalid");
+    }
+  }
   const doc = asRecord(raw, "document");
   if (doc.schemaVersion !== SCHEMA_VERSION) {
     throw new DocumentError(`Unsupported schemaVersion: ${String(doc.schemaVersion)}`);

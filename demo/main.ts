@@ -56,6 +56,14 @@ const state = {
   designer: null as { save: () => string; destroy: () => void } | null,
 };
 
+function esc(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
 function $(html: string): HTMLElement {
   const box = document.createElement("div");
   box.innerHTML = html;
@@ -186,7 +194,7 @@ function head(title: string, subtitle: string, actions: HTMLElement[] = []): HTM
   const box = document.createElement("div");
   box.className = "head";
   const left = document.createElement("div");
-  left.innerHTML = `<h1>${title}</h1><div class="meta">${subtitle}</div>`;
+  left.innerHTML = `<h1>${esc(title)}</h1><div class="meta">${esc(subtitle)}</div>`;
   const right = document.createElement("div");
   right.className = "actions";
   right.append(...actions);
@@ -341,7 +349,7 @@ function signaturesView(): HTMLElement {
     for (const folder of FOLDERS) {
       const card = document.createElement("div");
       card.className = "panel row";
-      card.innerHTML = `<strong>${folder.name}</strong><span class="badge">Folder</span>`;
+      card.innerHTML = `<strong>${esc(folder.name)}</strong><span class="badge">Folder</span>`;
       const open = button("Open");
       open.addEventListener("click", () => {
         state.folderId = folder.id;
@@ -364,13 +372,13 @@ function signatureCard(sig: DemoSignature): HTMLElement {
   thumbEl.className = "thumb";
   thumbEl.innerHTML = thumb(sig);
   const info = document.createElement("div");
-  info.innerHTML = `<strong>${sig.name}</strong><div class="meta">Senders</div><div>${sig.senders}</div>`;
+  info.innerHTML = `<strong>${esc(sig.name)}</strong><div class="meta">Senders</div><div>${esc(sig.senders)}</div>`;
   const config = document.createElement("div");
   config.innerHTML = `
     <div class="meta">Configuration</div>
-    <div>${sig.enabled ? sig.channel : "Not applied"}</div>
+    <div>${esc(sig.enabled ? sig.channel : "Not applied")}</div>
     <div>${sig.alwaysActive ? "Always Active" : "Date range applies"}</div>
-    <div>${sig.recipients}</div>
+    <div>${esc(sig.recipients)}</div>
   `;
   const actions = document.createElement("div");
   actions.className = "actions";
@@ -494,7 +502,7 @@ function rulesView(): HTMLElement {
   panel.className = "panel";
   panel.innerHTML = `
     <div class="thumb">${thumb(sig)}</div>
-    <label class="field">Senders <input value="${sig.senders}" /></label>
+    <label class="field">Senders <input value="${esc(sig.senders)}" /></label>
     <label class="field">Recipients
       <select>
         <option ${sig.recipients === "Any recipient" ? "selected" : ""}>Any recipient</option>
@@ -536,7 +544,7 @@ function disclaimersView(): HTMLElement {
   for (const item of DISCLAIMERS) {
     const card = document.createElement("div");
     card.className = "panel";
-    card.innerHTML = `<strong>${item.name}</strong> <span class="badge ${item.status === "Live" ? "ok" : ""}">${item.status}</span><p>${item.text}</p><div class="meta">${item.recipients}</div>`;
+    card.innerHTML = `<strong>${esc(item.name)}</strong> <span class="badge ${item.status === "Live" ? "ok" : ""}">${esc(item.status)}</span><p>${esc(item.text)}</p><div class="meta">${esc(item.recipients)}</div>`;
     box.append(card);
   }
   return box;
@@ -557,7 +565,7 @@ function campaignsView(): HTMLElement {
   });
   box.append(head("Campaigns", "Time-boxed banners appended after a signature.", [create]));
   for (const item of CAMPAIGNS) {
-    box.append($(`<div class="panel"><strong>${item.name}</strong> <span class="badge">${item.status}</span><p>${item.label}</p><div class="meta">${item.window}</div></div>`));
+    box.append($(`<div class="panel"><strong>${esc(item.name)}</strong> <span class="badge">${esc(item.status)}</span><p>${esc(item.label)}</p><div class="meta">${esc(item.window)}</div></div>`));
   }
   return box;
 }
@@ -585,8 +593,8 @@ function testerView(): HTMLElement {
   const form = document.createElement("div");
   form.className = "panel";
   form.innerHTML = `
-    <label class="field">From <input id="from" value="${state.testerFrom}" /></label>
-    <label class="field">To <input id="to" value="${state.testerTo}" /></label>
+    <label class="field">From <input id="from" value="${esc(state.testerFrom)}" /></label>
+    <label class="field">To <input id="to" value="${esc(state.testerTo)}" /></label>
   `;
   const run = button("Test", "primary");
   run.addEventListener("click", () => {
@@ -614,14 +622,14 @@ function testerResults(): HTMLElement {
     const row = document.createElement("div");
     row.className = "result";
     row.innerHTML = `
-      <strong>${sig.name}</strong>
+      <strong>${esc(sig.name)}</strong>
       <div class="${applied ? "ok" : "fail"}">${applied ? "Signature applied" : "Signature not applied"}</div>
       <div class="meta">Enabled: ${sig.enabled ? "pass" : "fail"} · Senders: ${senderOk ? "pass" : "fail"} · Recipients: ${recipientOk ? "pass" : "fail"} · Date/Time: pass</div>
     `;
     box.append(row);
   }
   for (const item of DISCLAIMERS) {
-    box.append($(`<div class="result"><strong>${item.name}</strong><div class="${item.status === "Live" ? "ok" : "fail"}">${item.status === "Live" ? "Disclaimer applied" : "Disclaimer not applied"}</div></div>`));
+    box.append($(`<div class="result"><strong>${esc(item.name)}</strong><div class="${item.status === "Live" ? "ok" : "fail"}">${item.status === "Live" ? "Disclaimer applied" : "Disclaimer not applied"}</div></div>`));
   }
   return box;
 }

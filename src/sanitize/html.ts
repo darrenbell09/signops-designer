@@ -43,17 +43,19 @@ function decodeText(value: string): string {
     .replaceAll("&gt;", ">")
     .replaceAll("&quot;", '"')
     .replaceAll("&#39;", "'")
+    .replaceAll("&nbsp;", "\u00a0")
     .replaceAll("&amp;", "&");
 }
+
+const MAILTO = /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 
 export function safeUrl(value: string): string {
   const trimmed = value.trim();
   if (!trimmed) return "";
-  if (trimmed.startsWith("{{") && trimmed.endsWith("}}")) return trimmed;
   try {
     const url = new URL(trimmed);
     if (url.protocol === "https:") return url.toString();
-    if (url.protocol === "mailto:" && url.pathname.includes("@")) return trimmed;
+    if (url.protocol === "mailto:" && MAILTO.test(trimmed)) return trimmed;
     return "";
   } catch {
     return "";
@@ -139,9 +141,17 @@ export function sanitizeHtml(input: string): string {
       continue;
     }
     const attrs: string[] = [];
+    let hasBlankTarget = false;
+    let hasRel = false;
     for (const [name, value] of token.attrs) {
       const clean = sanitizeAttr(token.tag, name, value);
-      if (clean !== null) attrs.push(`${name}="${escapeHtml(clean)}"`);
+      if (clean === null) continue;
+      if (name === "target" && clean === "_blank") hasBlankTarget = true;
+      if (name === "rel") hasRel = true;
+      attrs.push(`${name}="${escapeHtml(clean)}"`);
+    }
+    if (token.tag === "a" && hasBlankTarget && !hasRel) {
+      attrs.push(`rel="noopener noreferrer"`);
     }
     const attrText = attrs.length ? ` ${attrs.join(" ")}` : "";
     if (token.selfClosing) {

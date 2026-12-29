@@ -2,16 +2,24 @@ import { mergeText } from "../model/tokens.ts";
 import type { Block, BrandKit, Person, RenderOptions, SignatureDocument } from "../model/types.ts";
 import { escapeHtml, safeUrl, sanitizeHtml } from "../sanitize/html.ts";
 
+function safeHex(value: string, fallback: string): string {
+  return /^#[0-9A-Fa-f]{6}$/.test(value) ? value : fallback;
+}
+
+function safeFontStack(value: string): string {
+  return /^[A-Za-z0-9 ,'-]+$/.test(value) ? value : "Arial, Helvetica, sans-serif";
+}
+
 function colorOf(brand: BrandKit, key: Block["style"]["color"]): string {
   switch (key) {
     case "primary":
-      return brand.primary;
+      return safeHex(brand.primary, "#0F766E");
     case "accent":
-      return brand.accent;
+      return safeHex(brand.accent, "#C45C26");
     case "muted":
-      return brand.muted;
+      return safeHex(brand.muted, "#4B5B60");
     case "ink":
-      return brand.ink;
+      return safeHex(brand.ink, "#11181C");
     default: {
       const exhaustive: never = key;
       return exhaustive;
@@ -22,7 +30,7 @@ function colorOf(brand: BrandKit, key: Block["style"]["color"]): string {
 function fontOf(brand: BrandKit, key: Block["style"]["font"]): string {
   switch (key) {
     case "brand":
-      return brand.fontStack;
+      return safeFontStack(brand.fontStack);
     case "arial":
       return "Arial, Helvetica, sans-serif";
     case "georgia":
@@ -131,7 +139,7 @@ function renderBlock(block: Block, person: Person, brand: BrandKit): string {
       const img = safeUrl(block.imageUrl || brand.bannerUrl);
       const inner = img
         ? `<img src="${escapeHtml(img)}" alt="${label}" width="320" style="display:block;border:0;width:320px;height:auto" />`
-        : `<span style="display:inline-block;background:${brand.primary};color:#FFFFFF;padding:8px 12px;font-family:${brand.fontStack};font-size:13px">${label}</span>`;
+        : `<span style="display:inline-block;background:${safeHex(brand.primary, "#0F766E")};color:#FFFFFF;padding:8px 12px;font-family:${safeFontStack(brand.fontStack)};font-size:13px">${label}</span>`;
       const body = href
         ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
         : inner;
@@ -144,11 +152,11 @@ function renderBlock(block: Block, person: Person, brand: BrandKit): string {
     }
     case "divider":
       return row(
-        `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse"><tr><td style="border-top:2px solid ${colorOf(brand, block.style.color)};font-size:0;line-height:0">&nbsp;</td></tr></table>`,
+        `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse"><tr><td style="border-top:2px solid ${colorOf(brand, block.style.color)};font-size:0;line-height:0">\u00a0</td></tr></table>`,
         style,
       );
     case "spacer":
-      return row(`<span style="font-size:0;line-height:${block.height}px">&nbsp;</span>`, style);
+      return row(`<span style="font-size:0;line-height:${block.height}px">\u00a0</span>`, style);
     case "columns": {
       const left = renderTree(block.columns[0], person, brand);
       const right = renderTree(block.columns[1], person, brand);

@@ -119,7 +119,8 @@ export function moveBlock(blocks: Block[], id: string, toIndex: number): Block[]
   const next = [...blocks];
   const [item] = next.splice(from, 1);
   if (!item) return blocks;
-  next.splice(Math.max(0, Math.min(toIndex, next.length)), 0, item);
+  const dest = from < toIndex ? toIndex - 1 : toIndex;
+  next.splice(Math.max(0, Math.min(dest, next.length)), 0, item);
   return next;
 }
 

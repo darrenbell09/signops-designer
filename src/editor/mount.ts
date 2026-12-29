@@ -162,11 +162,11 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     const left = el("div", { class: "sod-tabs" });
     left.append(el("span", { class: "sod-badge" }, `Preview as ${person.display_name}`));
     const modes: [PreviewMode, string][] = [
-      ["outlook-desktop", "Outlook desktop"],
-      ["outlook-web", "Outlook web"],
-      ["gmail", "Gmail"],
-      ["mobile", "Mobile"],
-      ["dark", "Dark mode"],
+      ["outlook-desktop", "Outlook desktop simulation"],
+      ["outlook-web", "Outlook web simulation"],
+      ["gmail", "Gmail simulation"],
+      ["mobile", "Mobile simulation"],
+      ["dark", "Dark mode simulation"],
     ];
     for (const [id, label] of modes) {
       const btn = el("button", { class: "sod-tab", type: "button" }, label);
@@ -272,9 +272,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     drop.addEventListener("drop", (event) => {
       event.preventDefault();
       drop.classList.remove("over");
-      const type = event.dataTransfer?.getData("text/plain") as BlockType | "";
-      if (!type) return;
-      const block = createBlock(type);
+      const type = event.dataTransfer?.getData("text/plain") ?? "";
+      if (!PALETTE.some((item) => item.type === type)) return;
+      const block = createBlock(type as BlockType);
       selectedId = block.id;
       setTree(insertBlock(tree(), block));
     });
@@ -297,14 +297,14 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         event.preventDefault();
         event.stopPropagation();
         const moving = event.dataTransfer?.getData("text/block-id");
-        const incoming = event.dataTransfer?.getData("text/plain") as BlockType | "";
+        const incoming = event.dataTransfer?.getData("text/plain") ?? "";
         if (moving) {
           const to = tree().findIndex((item) => item.id === block.id);
           setTree(moveBlock(tree(), moving, to));
           return;
         }
-        if (incoming) {
-          const created = createBlock(incoming);
+        if (PALETTE.some((item) => item.type === incoming)) {
+          const created = createBlock(incoming as BlockType);
           selectedId = created.id;
           const to = tree().findIndex((item) => item.id === block.id);
           setTree(insertBlock(tree(), created, to));
