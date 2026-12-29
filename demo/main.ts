@@ -2,6 +2,7 @@ import { parseDocument } from "../src/model/parse.ts";
 import { STARTERS, starterById } from "../src/model/starters.ts";
 import { SAMPLE_BRAND, SAMPLE_PERSON } from "../src/model/tokens.ts";
 import { renderHtml } from "../src/render/html.ts";
+import { installCommandMenu, type CommandItem } from "./command.ts";
 import { CAMPAIGNS, DISCLAIMERS, FOLDERS, PEOPLE, seedSignatures, type DemoSignature } from "./data.ts";
 
 type DesignerApi = {
@@ -33,14 +34,14 @@ type Route =
   | "rules"
   | "designer";
 
-const NAV: { id: Route; label: string }[] = [
-  { id: "home", label: "Home" },
-  { id: "signatures", label: "Signatures" },
-  { id: "campaigns", label: "Campaigns" },
-  { id: "disclaimers", label: "Disclaimers" },
-  { id: "tester", label: "Signatures Tester" },
-  { id: "analytics", label: "Analytics" },
-  { id: "meeting", label: "Meeting Branding" },
+const NAV: { id: Route; label: string; icon: string[] }[] = [
+  { id: "home", label: "Home", icon: ["M4 11.5 12 5l8 6.5V20H4v-8.5z"] },
+  { id: "signatures", label: "Signatures", icon: ["M5 6h14v12H5V6zm2 3h10v1.6H7V9zm0 3.2h7v1.6H7v-1.6z"] },
+  { id: "campaigns", label: "Campaigns", icon: ["M4 8h16v8H4V8zm3 3h10v2H7v-2z"] },
+  { id: "disclaimers", label: "Disclaimers", icon: ["M7 4h8l4 4v12H7V4zm8 1.6V9h3.4L15 5.6z"] },
+  { id: "tester", label: "Signatures Tester", icon: ["M5 7h14v10H5V7zm2 2v6h10V9H7z", "M9 12h6v1.5H9V12z"] },
+  { id: "analytics", label: "Analytics", icon: ["M6 16V10h2.4v6H6zm4.8 0V7h2.4v9h-2.4zM15.6 16v-4H18v4h-2.4z"] },
+  { id: "meeting", label: "Meeting Branding", icon: ["M4 8h11v8H4V8zm12 2.2 4-2v7.6l-4-2V10.2z"] },
 ];
 
 const state = {
@@ -116,6 +117,7 @@ function render(): void {
   }
   app.replaceChildren(shell());
   if (state.route === "designer") mountEditor();
+  placeTabInk();
   if (state.route === "signatures") {
     const search = document.querySelector<HTMLInputElement>(".search");
     if (search && document.activeElement !== search && state.query) {
@@ -126,18 +128,45 @@ function render(): void {
 }
 
 function loadingView(): HTMLElement {
-  const box = document.createElement("div");
-  box.className = "panel loading";
-  box.setAttribute("role", "status");
-  const title = document.createElement("strong");
-  title.textContent = "Loading the SignOps console";
-  box.append(title);
-  for (let i = 0; i < 3; i += 1) {
-    const bar = document.createElement("div");
-    bar.className = "skeleton";
-    box.append(bar);
+  const root = document.createElement("div");
+  root.className = "app";
+  root.setAttribute("role", "status");
+  const top = document.createElement("header");
+  top.className = "top";
+  const brand = document.createElement("div");
+  brand.className = "brand";
+  const mark = document.createElement("div");
+  mark.className = "skeleton";
+  mark.style.width = "32px";
+  mark.style.height = "32px";
+  const name = document.createElement("div");
+  name.className = "skeleton";
+  name.style.width = "120px";
+  brand.append(mark, name);
+  top.append(brand);
+  const shellEl = document.createElement("div");
+  shellEl.className = "shell";
+  const navEl = document.createElement("nav");
+  navEl.className = "nav";
+  for (let i = 0; i < 6; i += 1) {
+    const item = document.createElement("div");
+    item.className = "skel-nav";
+    navEl.append(item);
   }
-  return box;
+  const mainEl = document.createElement("main");
+  mainEl.className = "main";
+  const title = document.createElement("strong");
+  title.className = "sr-only";
+  title.textContent = "Loading the SignOps console";
+  mainEl.append(title);
+  for (let i = 0; i < 3; i += 1) {
+    const card = document.createElement("div");
+    card.className = "skel-card";
+    mainEl.append(card);
+  }
+  shellEl.append(navEl, mainEl);
+  root.append(top, shellEl);
+  return root;
 }
 
 function shell(): HTMLElement {
@@ -155,7 +184,7 @@ function topBar(): HTMLElement {
       <img src="./assets/logo.svg" width="32" height="32" alt="" />
       <div><strong>SignOps</strong><span>Northline Instruments · prototype</span></div>
     </div>
-    <div class="meta">218 / 230 licensed users covered</div>
+    <div class="top-meta"><button type="button" class="cmd-launch" aria-label="Jump to" data-hint="Command menu" data-key="⌘K">Jump to</button><span class="badge ok">Healthy</span><span class="meta">218 / 230 licensed users covered</span></div>
   `;
   return top;
 }
@@ -167,13 +196,28 @@ function body(): HTMLElement {
   return wrap;
 }
 
+function navIcon(paths: string[]): SVGSVGElement {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of paths) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    path.setAttribute("fill", "currentColor");
+    svg.append(path);
+  }
+  return svg;
+}
+
 function nav(): HTMLElement {
   const navEl = document.createElement("nav");
   navEl.className = "nav";
   for (const item of NAV) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.textContent = item.label;
+    btn.append(navIcon(item.icon), document.createTextNode(item.label));
     if (state.route === item.id || (item.id === "signatures" && (state.route === "designer" || state.route === "rules"))) {
       btn.className = "active";
     }
@@ -240,6 +284,58 @@ function button(label: string, kind: "primary" | "secondary" | "danger" = "secon
   btn.className = `btn${kind === "primary" ? " primary" : kind === "danger" ? " danger" : ""}`;
   btn.textContent = label;
   return btn;
+}
+
+let tabInk = { left: 0, width: 0 };
+
+function placeTabInk(): void {
+  const track = document.querySelector<HTMLElement>(".tab-track");
+  const active = track?.querySelector<HTMLElement>(".tab.active");
+  if (!track || !active) {
+    tabInk = { left: 0, width: 0 };
+    return;
+  }
+  let ink = track.querySelector<HTMLElement>(".tab-ink");
+  if (!ink) {
+    ink = document.createElement("span");
+    ink.className = "tab-ink";
+    ink.setAttribute("aria-hidden", "true");
+    track.prepend(ink);
+  }
+  const next = { left: active.offsetLeft, width: active.offsetWidth };
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduce && tabInk.width) {
+    ink.style.transition = "none";
+    ink.style.transform = `translateX(${tabInk.left}px)`;
+    ink.style.width = `${tabInk.width}px`;
+    void ink.offsetWidth;
+    ink.style.transition = "";
+  }
+  ink.style.transform = `translateX(${next.left}px)`;
+  ink.style.width = `${next.width}px`;
+  tabInk = next;
+}
+
+function commandItems(): CommandItem[] {
+  const items: CommandItem[] = [
+    { id: "home", label: "Home", hint: "Console", run: () => go("home") },
+    { id: "signatures", label: "Signatures", hint: "List", run: () => go("signatures") },
+    { id: "tester", label: "Signatures Tester", hint: "Simulation", run: () => go("tester") },
+    { id: "campaigns", label: "Campaigns", hint: "Console", run: () => go("campaigns") },
+    { id: "disclaimers", label: "Disclaimers", hint: "Console", run: () => go("disclaimers") },
+  ];
+  for (const sig of state.signatures) {
+    items.push({
+      id: sig.id,
+      label: sig.name,
+      hint: "Edit design",
+      run: () => {
+        state.selectedId = sig.id;
+        go("designer");
+      },
+    });
+  }
+  return items;
 }
 
 function homeView(): HTMLElement {
@@ -351,7 +447,7 @@ function signaturesView(): HTMLElement {
   });
   box.append(head("Signatures", "Signatures are displayed below in the order in which they are evaluated.", [create, importBtn, folderBtn]));
   const tabs = document.createElement("div");
-  tabs.className = "tabs";
+  tabs.className = "tabs tab-track";
   for (const [id, label] of [
     ["all", "All Signatures"],
     ["security", "Security"],
@@ -379,8 +475,10 @@ function signaturesView(): HTMLElement {
     next?.focus();
     next?.setSelectionRange(state.query.length, state.query.length);
   });
-  tabs.append(search);
-  box.append(tabs);
+  const filters = document.createElement("div");
+  filters.className = "tabs";
+  filters.append(tabs, search);
+  box.append(filters);
   if (state.folderId) {
     const back = button("Back to all signatures");
     back.addEventListener("click", () => {
@@ -452,17 +550,17 @@ function signatureCard(sig: DemoSignature): HTMLElement {
   const card = document.createElement("article");
   card.className = "card sig";
   const thumbEl = document.createElement("div");
-  thumbEl.className = "thumb";
+  thumbEl.className = "sig-hero";
   thumbEl.innerHTML = thumb(sig);
   const info = document.createElement("div");
-  info.innerHTML = `<div class="sig-name"><strong>${esc(sig.name)}</strong><span class="badge${sig.enabled ? " ok" : ""}">${sig.enabled ? "Live" : "Not applied"}</span></div><div class="meta">Senders</div><div>${esc(sig.senders)}</div>`;
-  const config = document.createElement("div");
-  config.innerHTML = `
-    <div class="meta">Configuration</div>
-    <div>${esc(sig.enabled ? sig.channel : "Not applied")}</div>
-    <div>${sig.alwaysActive ? "Always Active" : "Date range applies"}</div>
-    <div>${esc(sig.recipients)}</div>
-  `;
+  info.className = "sig-body";
+  info.innerHTML = `<div class="sig-name"><strong>${esc(sig.name)}</strong><span class="badge${sig.enabled ? " ok" : ""}">${sig.enabled ? "Live" : "Not applied"}</span></div>
+    <div class="sig-meta">
+      <div class="sig-meta-row"><span class="meta">Senders</span><span>${esc(sig.senders)}</span></div>
+      <div class="sig-meta-row"><span class="meta">Channel</span><span>${esc(sig.enabled ? sig.channel : "Not applied")}</span></div>
+      <div class="sig-meta-row"><span class="meta">Schedule</span><span>${sig.alwaysActive ? "Always Active" : "Date range applies"}</span></div>
+      <div class="sig-meta-row"><span class="meta">Recipients</span><span>${esc(sig.recipients)}</span></div>
+    </div>`;
   const actions = document.createElement("div");
   actions.className = "actions menu";
   const edit = button("Edit Design", "primary");
@@ -498,7 +596,7 @@ function signatureCard(sig: DemoSignature): HTMLElement {
     }
     actions.append(menu);
   }
-  card.append(thumbEl, info, config, actions);
+  card.append(thumbEl, info, actions);
   return card;
 }
 
@@ -684,7 +782,7 @@ function testerView(): HTMLElement {
   const box = document.createElement("div");
   box.append(head("Signatures Tester", "Simulation only. No email is sent. Dark mode is not part of this test."));
   const modes = document.createElement("div");
-  modes.className = "tabs";
+  modes.className = "tabs tab-track";
   for (const [id, label] of [
     ["server", "Server-side"],
     ["client", "Client-side"],
@@ -751,6 +849,11 @@ function placeholder(title: string, text: string): HTMLElement {
   return box;
 }
 
+const commandMenu = installCommandMenu(commandItems);
+document.addEventListener("click", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLElement && target.closest(".cmd-launch")) commandMenu.toggle();
+});
 window.addEventListener("hashchange", render);
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && state.menuId) {

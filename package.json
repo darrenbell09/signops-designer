@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node scripts/build.mjs --lib-only && node --test tests/*.test.mjs",
+    "test": "node scripts/build.mjs --lib-only && node --experimental-strip-types --test tests/*.test.mjs",
     "demo": "npm run build && node scripts/serve.mjs",
     "typecheck": "tsc --noEmit"
   },

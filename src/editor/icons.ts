@@ -1,6 +1,6 @@
 import type { BlockType } from "../model/types.ts";
 
-export type IconName = BlockType | "grip" | "up" | "down" | "copy" | "trash";
+export type IconName = BlockType | "grip" | "up" | "down" | "copy" | "trash" | "undo" | "redo" | "history";
 
 const PATHS: Record<IconName, string[]> = {
   logo: ["M4 6h16v12H4V6zm2 2v8h12V8H6z", "M8 10h8v1.5H8V10zm0 3h5v1.5H8V13z"],
@@ -18,19 +18,30 @@ const PATHS: Record<IconName, string[]> = {
   down: ["M12 18l-6-7h4V6h4v5h4l-6 7z"],
   copy: ["M8 7h9v11H8V7zm-3 3h2v9h8v2H5V10z"],
   trash: ["M9 4h6l1 2h4v2H4V6h4l1-2zm-2 6h10l-1 10H8L7 10z"],
+  undo: ["M8 7H5v3", "M5.4 9.2A7 7 0 1 1 6 16.5"],
+  redo: ["M16 7h3v3", "M18.6 9.2A7 7 0 1 0 18 16.5"],
+  history: ["M12 7v5l3 2", "M12 4a8 8 0 1 1-7.4 5"],
 };
 
-export function icon(name: IconName): SVGSVGElement {
+export function icon(name: IconName, size = 18): SVGSVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "18");
-  svg.setAttribute("height", "18");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("focusable", "false");
   for (const d of PATHS[name]) {
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.setAttribute("d", d);
-    path.setAttribute("fill", "currentColor");
+    if (name === "undo" || name === "redo" || name === "history") {
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "currentColor");
+      path.setAttribute("stroke-width", "1.8");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("stroke-linejoin", "round");
+    } else {
+      path.setAttribute("fill", "currentColor");
+    }
     svg.append(path);
   }
   return svg;

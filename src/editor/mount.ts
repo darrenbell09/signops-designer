@@ -47,6 +47,36 @@ export type DesignerOptions = {
   onClose?: () => void;
 };
 
+const sodInk = new Map<string, { left: number; width: number }>();
+
+function placeTabInk(root: HTMLElement): void {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  root.querySelectorAll<HTMLElement>(".sod-tab-track").forEach((track, index) => {
+    const active = track.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!active) return;
+    let ink = track.querySelector<HTMLElement>(".sod-tab-ink");
+    if (!ink) {
+      ink = document.createElement("span");
+      ink.className = "sod-tab-ink";
+      ink.setAttribute("aria-hidden", "true");
+      track.prepend(ink);
+    }
+    const key = `${index}`;
+    const prev = sodInk.get(key);
+    const next = { left: active.offsetLeft, width: active.offsetWidth };
+    if (!reduce && prev && prev.width) {
+      ink.style.transition = "none";
+      ink.style.transform = `translateX(${prev.left}px)`;
+      ink.style.width = `${prev.width}px`;
+      void ink.offsetWidth;
+      ink.style.transition = "";
+    }
+    ink.style.transform = `translateX(${next.left}px)`;
+    ink.style.width = `${next.width}px`;
+    sodInk.set(key, next);
+  });
+}
+
 export type DesignerHandle = {
   load: (input: unknown) => void;
   save: () => string;
@@ -118,52 +148,58 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     wrap.append(topBar(), previewBar());
     if (showGallery) {
       wrap.append(gallery());
+      placeTabInk(wrap);
       return;
     }
     if (showHistory) {
       wrap.append(historyView());
+      placeTabInk(wrap);
       return;
     }
     wrap.append(mobileTabs());
     const grid = el("div", { class: "sod-grid", "data-pane": mobilePane });
     grid.append(toolbox(), canvas(), inspector());
     wrap.append(grid);
+    placeTabInk(wrap);
   }
 
   function topBar(): HTMLElement {
     const bar = el("div", { class: "sod-top" });
     const title = el("h2", {}, history.present.name);
     const actions = el("div", { class: "sod-actions" });
-    const undoBtn = el("button", { class: "sod-btn", type: "button", "aria-label": "Undo" }, "Undo");
+    const undoBtn = el("button", { class: "sod-icon-btn", type: "button", "aria-label": "Undo", "data-hint": "Undo", "data-key": "⌘Z" });
+    undoBtn.append(icon("undo"));
     undoBtn.disabled = history.past.length === 0;
     undoBtn.addEventListener("click", () => {
       history = undo(history);
       render();
     });
-    const redoBtn = el("button", { class: "sod-btn", type: "button", "aria-label": "Redo" }, "Redo");
+    const redoBtn = el("button", { class: "sod-icon-btn", type: "button", "aria-label": "Redo", "data-hint": "Redo", "data-key": "⇧⌘Z" });
+    redoBtn.append(icon("redo"));
     redoBtn.disabled = history.future.length === 0;
     redoBtn.addEventListener("click", () => {
       history = redo(history);
       render();
     });
-    const histBtn = el("button", { class: "sod-btn", type: "button" }, "History");
+    const histBtn = el("button", { class: "sod-icon-btn", type: "button", "aria-label": "History", "data-hint": "History" });
+    histBtn.append(icon("history"));
     histBtn.addEventListener("click", () => {
       showHistory = !showHistory;
       showGallery = false;
       render();
     });
-    const checksBtn = el("button", { class: "sod-btn", type: "button" }, "Deliverability");
+    const checksBtn = el("button", { class: "sod-btn", type: "button", "aria-label": "Deliverability", "data-hint": "Deliverability" }, "Deliverability");
     checksBtn.addEventListener("click", () => {
       showChecks = !showChecks;
       mobilePane = "style";
       render();
     });
-    const saveBtn = el("button", { class: "sod-btn primary", type: "button" }, "Save");
+    const saveBtn = el("button", { class: "sod-btn primary", type: "button", "aria-label": "Save", "data-hint": "Save", "data-key": "⌘S" }, "Save");
     saveBtn.addEventListener("click", () => {
       versions = [snapshotVersion(history.present, "Saved"), ...versions];
       options.onSave?.(serializeDocument(history.present));
     });
-    const closeBtn = el("button", { class: "sod-btn", type: "button" }, "Close");
+    const closeBtn = el("button", { class: "sod-btn", type: "button", "aria-label": "Close" }, "Close");
     closeBtn.addEventListener("click", () => options.onClose?.());
     actions.append(undoBtn, redoBtn, histBtn, checksBtn, saveBtn, closeBtn);
     bar.append(title, actions);
@@ -172,7 +208,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
 
   function previewBar(): HTMLElement {
     const bar = el("div", { class: "sod-bar" });
-    const left = el("div", { class: "sod-tabs" });
+    const left = el("div", { class: "sod-tabs sod-tab-track" });
     left.append(el("span", { class: "sod-badge" }, `Preview as ${person.display_name}`));
     const modes: [PreviewMode, string, string][] = [
       ["outlook-desktop", "Outlook desktop", "Outlook desktop simulation"],
@@ -190,7 +226,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       });
       left.append(btn);
     }
-    const right = el("div", { class: "sod-tabs" });
+    const right = el("div", { class: "sod-tabs sod-tab-track" });
     for (const [id, label] of [
       ["newMessage", "New message"],
       ["reply", "Reply / Forward"],
@@ -208,7 +244,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   }
 
   function mobileTabs(): HTMLElement {
-    const bar = el("div", { class: "sod-mobile-tabs", role: "tablist" });
+    const bar = el("div", { class: "sod-mobile-tabs sod-tab-track", role: "tablist" });
     for (const [id, label] of [
       ["blocks", "Blocks"],
       ["canvas", "Canvas"],
@@ -267,7 +303,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     const palette = el("div", { class: "sod-palette" });
     for (const item of PALETTE) {
       const btn = el("button", { class: "sod-tool", type: "button", draggable: "true", "aria-label": `Add ${item.label}` });
-      btn.append(icon(item.type), el("span", {}, item.label));
+      const grip = icon("grip", 14);
+      grip.classList.add("sod-drag");
+      btn.append(grip, icon(item.type, 22), el("span", {}, item.label));
       btn.addEventListener("click", () => {
         const block = createBlock(item.type);
         selectedId = block.id;
@@ -303,15 +341,19 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   }
 
   function canvas(): HTMLElement {
-    const pane = el("div", { class: "sod-canvas" });
+    const pane = el("div", { class: `sod-canvas${preview === "dark" ? " dark-stage" : ""}` });
     const sim = preview === "outlook-desktop"
       ? "Outlook desktop simulation. Tables and fixed widths only."
       : preview === "dark"
         ? "Dark mode simulation. Table, text, and logo plate are remapped. This is not a real client."
         : `${preview.replace("-", " ")} simulation.`;
     pane.append(el("p", { class: "sod-note" }, sim));
+    const stage = el("div", { class: "sod-stage" });
     const mail = el("div", { class: `sod-mail${preview === "mobile" ? " mobile" : ""}${preview === "dark" ? " dark" : ""}` });
-    mail.append(el("div", { class: "sod-note" }, "To: partner@external.example · Subject: Q1 plan"));
+    const chrome = el("div", { class: "sod-mail-bar" });
+    chrome.append(el("span", { class: "sod-mail-dot" }), el("span", { class: "sod-mail-dot" }), el("span", { class: "sod-mail-dot" }), el("span", { class: "sod-mail-title" }, "Message"));
+    const body = el("div", { class: "sod-mail-body" });
+    body.append(el("div", { class: "sod-note" }, "To: partner@external.example · Subject: Q1 plan"));
     const drop = el("div", { class: "sod-drop" });
     drop.addEventListener("dragover", (event) => {
       event.preventDefault();
@@ -331,8 +373,10 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       drop.append(blockRow(block));
       drop.append(slot(index + 1));
     });
-    mail.append(drop);
-    pane.append(mail);
+    body.append(drop);
+    mail.append(chrome, body);
+    stage.append(mail);
+    pane.append(stage);
     const html = renderHtml(history.present, { person, brand, variant });
     const warnings = checkDeliverability(history.present, html, brand);
     if (warnings.length) {
@@ -425,7 +469,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     }
     const mini = el("div", { class: "sod-mini", role: "toolbar", "aria-label": `${block.type} actions` });
     const action = (label: string, name: "up" | "down" | "copy" | "trash", run: () => void) => {
-      const btn = el("button", { type: "button", "aria-label": label, title: label });
+      const btn = el("button", { type: "button", "aria-label": label, "data-hint": label });
       btn.append(icon(name));
       btn.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -481,33 +525,62 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       pane.append(el("p", { class: "sod-note" }, "Select a block to edit brand styles and fields."));
       return pane;
     }
-    const color = el("select");
-    for (const value of ["primary", "accent", "ink", "muted"]) {
-      const opt = el("option", { value }, value);
-      if (selected.style.color === value) opt.selected = true;
-      color.append(opt);
+    const styleSection = el("div", { class: "sod-section" });
+    styleSection.append(el("p", { class: "sod-label" }, "STYLE"));
+    const swatches = el("div", { class: "sod-swatches", role: "group", "aria-label": "Color" });
+    const swatchColor: Record<Block["style"]["color"], string> = {
+      primary: brand.primary,
+      accent: brand.accent,
+      ink: brand.ink,
+      muted: brand.muted,
+    };
+    for (const value of ["primary", "accent", "ink", "muted"] as const) {
+      const swatch = el("button", {
+        class: "sod-swatch",
+        type: "button",
+        "aria-label": value,
+        "aria-pressed": selected.style.color === value ? "true" : "false",
+      });
+      swatch.style.background = swatchColor[value];
+      swatch.addEventListener("click", () => {
+        setTree(updateBlock(tree(), selected.id, { style: { ...selected.style, color: value } }));
+      });
+      swatches.append(swatch);
     }
-    color.addEventListener("change", () => {
-      setTree(updateBlock(tree(), selected.id, { style: { ...selected.style, color: color.value as Block["style"]["color"] } }));
-    });
-    const font = el("select");
-    for (const value of ["brand", "arial", "georgia"]) {
-      const opt = el("option", { value }, value);
-      if (selected.style.font === value) opt.selected = true;
-      font.append(opt);
+    styleSection.append(field("Color", swatches));
+    styleSection.append(field("Font", segment(["brand", "arial", "georgia"], selected.style.font, (value) => {
+      setTree(updateBlock(tree(), selected.id, { style: { ...selected.style, font: value } }));
+    })));
+    styleSection.append(field("Align", segment(["left", "center", "right"], selected.style.align, (value) => {
+      setTree(updateBlock(tree(), selected.id, { style: { ...selected.style, align: value } }));
+    })));
+    pane.append(styleSection);
+    const spaceSection = el("div", { class: "sod-section" });
+    spaceSection.append(el("p", { class: "sod-label" }, "SPACING"));
+    spaceSection.append(sliderField("Spacing", selected.style.paddingY, 0, 16, (value) => {
+      setTree(updateBlock(tree(), selected.id, { style: { ...selected.style, paddingY: value } }));
+    }));
+    if (selected.type === "logo") {
+      spaceSection.append(sliderField("Width", selected.width, 40, 240, (value) => {
+        setTree(updateBlock(tree(), selected.id, { width: value }));
+      }));
     }
-    font.addEventListener("change", () => {
-      setTree(updateBlock(tree(), selected.id, { style: { ...selected.style, font: font.value as Block["style"]["font"] } }));
-    });
-    pane.append(field("Color", color), field("Font", font));
+    if (selected.type === "photo") {
+      spaceSection.append(sliderField("Size", selected.size, 32, 120, (value) => {
+        setTree(updateBlock(tree(), selected.id, { size: value }));
+      }));
+    }
+    pane.append(spaceSection);
     if (selected.type === "text" || selected.type === "legal") {
+      const content = el("div", { class: "sod-section" });
+      content.append(el("p", { class: "sod-label" }, "CONTENT"));
       const area = el("textarea");
       area.value = selected.content;
       area.rows = 4;
       area.addEventListener("change", () => {
         setTree(updateBlock(tree(), selected.id, { content: area.value }));
       });
-      pane.append(field("Text", area));
+      content.append(field("Text", area));
       const tokens = el("div", { class: "sod-tokens" });
       for (const token of FIELD_TOKENS) {
         const chip = el("button", { class: "sod-token", type: "button" }, `{{${token.key}}}`);
@@ -516,30 +589,43 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         });
         tokens.append(chip);
       }
-      pane.append(el("p", { class: "sod-label" }, "INSERT FIELD"), tokens);
-    }
-    if (selected.type === "logo") {
-      const width = el("input", { type: "number", min: "40", max: "240" });
-      width.value = String(selected.width);
-      width.addEventListener("change", () => {
-        setTree(updateBlock(tree(), selected.id, { width: Math.min(240, Math.max(40, Number(width.value) || 52)) }));
-      });
-      pane.append(field("Width", width));
-    }
-    if (selected.type === "photo") {
-      const size = el("input", { type: "number", min: "32", max: "120" });
-      size.value = String(selected.size);
-      size.addEventListener("change", () => {
-        setTree(updateBlock(tree(), selected.id, { size: Math.min(120, Math.max(32, Number(size.value) || 64)) }));
-      });
-      pane.append(field("Size", size));
+      content.append(el("p", { class: "sod-label" }, "INSERT FIELD"), tokens);
+      pane.append(content);
     }
     return pane;
   }
 
+  function segment<T extends string>(values: readonly T[], current: T, onPick: (value: T) => void): HTMLElement {
+    const group = el("div", { class: "sod-seg", role: "group" });
+    for (const value of values) {
+      const btn = el("button", { type: "button" }, value);
+      btn.setAttribute("aria-pressed", current === value ? "true" : "false");
+      btn.addEventListener("click", () => onPick(value));
+      group.append(btn);
+    }
+    return group;
+  }
+
+  function sliderField(label: string, value: number, min: number, max: number, onChange: (value: number) => void): HTMLElement {
+    const wrap = el("div", { class: "sod-slider" });
+    const input = el("input", { type: "range", min: String(min), max: String(max), value: String(value), "aria-label": label });
+    const readout = el("output", {}, String(value));
+    input.addEventListener("input", () => {
+      readout.textContent = input.value;
+    });
+    input.addEventListener("change", () => {
+      onChange(Number(input.value));
+    });
+    wrap.append(input, readout);
+    return field(label, wrap);
+  }
+
   function field(label: string, control: HTMLElement): HTMLElement {
-    const wrapField = el("label", { class: "sod-field" });
+    const wrapField = el("div", { class: "sod-field" });
     wrapField.append(el("span", {}, label), control);
+    if (!control.getAttribute("aria-label") && (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement || control instanceof HTMLSelectElement)) {
+      control.setAttribute("aria-label", label);
+    }
     return wrapField;
   }
 
@@ -580,6 +666,12 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       event.preventDefault();
       history = undo(history);
       render();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      versions = [snapshotVersion(history.present, "Saved"), ...versions];
+      options.onSave?.(serializeDocument(history.present));
       return;
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {

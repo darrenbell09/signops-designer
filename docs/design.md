@@ -62,7 +62,7 @@ The demo and library ship as static files. Pages use `script-src 'self'` and `fo
 
 ## Prototype
 
-`demo/` is a static SignOps console with fake Northline Instruments data. Hash routes cover Home, Signatures, the designer, Rules, Disclaimers, Campaigns, Tester, Analytics, and Meeting Branding. The console uses one spacing and type scale, squared badges, empty and error states, and a short loading shell.
+`demo/` is a static SignOps console with fake Northline Instruments data. Hash routes cover Home, Signatures, the designer, Rules, Disclaimers, Campaigns, Tester, Analytics, and Meeting Branding. The console uses a restrained graphite surface with one deep-teal accent, elevation tokens, 1px inner highlights, squared badges, empty and error states, and a skeleton loading shell. A command menu opens with ⌘K or Ctrl+K. The designer canvas sits in an email window on a dotted stage. Inspector sliders show tabular values. Motion respects `prefers-reduced-motion`.
 
 `npm run build` writes the hostable site to `dist/`. Open `dist/index.html` through any static server.
 
