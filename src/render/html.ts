@@ -1,0 +1,180 @@
+import { mergeText } from "../model/tokens.ts";
+import type { Block, BrandKit, Person, RenderOptions, SignatureDocument } from "../model/types.ts";
+import { escapeHtml, safeUrl, sanitizeHtml } from "../sanitize/html.ts";
+
+function colorOf(brand: BrandKit, key: Block["style"]["color"]): string {
+  switch (key) {
+    case "primary":
+      return brand.primary;
+    case "accent":
+      return brand.accent;
+    case "muted":
+      return brand.muted;
+    case "ink":
+      return brand.ink;
+    default: {
+      const exhaustive: never = key;
+      return exhaustive;
+    }
+  }
+}
+
+function fontOf(brand: BrandKit, key: Block["style"]["font"]): string {
+  switch (key) {
+    case "brand":
+      return brand.fontStack;
+    case "arial":
+      return "Arial, Helvetica, sans-serif";
+    case "georgia":
+      return "Georgia, Times, serif";
+    default: {
+      const exhaustive: never = key;
+      return exhaustive;
+    }
+  }
+}
+
+function cellStyle(block: Block, brand: BrandKit): string {
+  const weight = block.style.bold ? "700" : "400";
+  return [
+    `color:${colorOf(brand, block.style.color)}`,
+    `font-family:${fontOf(brand, block.style.font)}`,
+    `font-size:${block.style.fontSize}px`,
+    `font-weight:${weight}`,
+    `text-align:${block.style.align}`,
+    `padding-top:${block.style.paddingY}px`,
+    `padding-bottom:${block.style.paddingY}px`,
+    "line-height:1.4",
+  ].join(";");
+}
+
+function personValue(person: Person, field: string, brand: BrandKit): string {
+  if (field === "website_url") return person.website_url || brand.websiteUrl;
+  if (field in person) {
+    const value = person[field as keyof Person];
+    return typeof value === "string" ? value : "";
+  }
+  return "";
+}
+
+function link(href: string, label: string, style: string): string {
+  const url = safeUrl(href);
+  const text = escapeHtml(label);
+  if (!url) return `<span style="${style}">${text}</span>`;
+  return `<a href="${escapeHtml(url)}" style="${style};text-decoration:none" target="_blank" rel="noopener noreferrer">${text}</a>`;
+}
+
+function renderBlock(block: Block, person: Person, brand: BrandKit): string {
+  const style = cellStyle(block, brand);
+  switch (block.type) {
+    case "logo": {
+      const src = safeUrl(brand.logoUrl);
+      const inner = src
+        ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(brand.company)}" width="${block.width}" style="display:block;border:0;width:${block.width}px;height:auto" />`
+        : `<span style="${style};font-weight:700">${escapeHtml(brand.company)}</span>`;
+      const href = safeUrl(mergeText(block.href, person, brand));
+      const body = href
+        ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
+        : inner;
+      return row(body, style);
+    }
+    case "photo": {
+      const src = safeUrl(person.photo_url);
+      if (!src) return "";
+      return row(
+        `<img src="${escapeHtml(src)}" alt="${escapeHtml(person.display_name)}" width="${block.size}" height="${block.size}" style="display:block;border:0;width:${block.size}px;height:${block.size}px" />`,
+        style,
+      );
+    }
+    case "text": {
+      const text = mergeText(block.content, person, brand).trim();
+      if (!text) return "";
+      return row(escapeHtml(text), style);
+    }
+    case "contact": {
+      const parts = block.fields
+        .map((field) => {
+          const value = personValue(person, field, brand).trim();
+          if (!value) return "";
+          if (field === "email") return link(`mailto:${value}`, value, style);
+          if (field === "website_url") return link(value, value.replace(/^https:\/\//, ""), style);
+          return `<span style="${style}">${escapeHtml(value)}</span>`;
+        })
+        .filter(Boolean);
+      if (!parts.length) return "";
+      const joiner = block.layout === "stack" ? "<br />" : escapeHtml(block.separator);
+      return row(parts.join(joiner), style);
+    }
+    case "social": {
+      const items = block.networks
+        .map((network) => {
+          const href =
+            network === "linkedin"
+              ? person.linkedin_url
+              : network === "x"
+                ? person.x_url
+                : network === "github"
+                  ? person.github_url
+                  : person.website_url || brand.websiteUrl;
+          const url = safeUrl(href);
+          if (!url) return "";
+          const label = network === "linkedin" ? "LinkedIn" : network === "x" ? "X" : network === "github" ? "GitHub" : "Web";
+          return link(url, label, `${style};padding-right:8px`);
+        })
+        .filter(Boolean);
+      if (!items.length) return "";
+      return row(items.join(""), style);
+    }
+    case "banner": {
+      const href = safeUrl(mergeText(block.href, person, brand));
+      const label = escapeHtml(mergeText(block.label, person, brand) || "Learn more");
+      const img = safeUrl(block.imageUrl || brand.bannerUrl);
+      const inner = img
+        ? `<img src="${escapeHtml(img)}" alt="${label}" width="320" style="display:block;border:0;width:320px;height:auto" />`
+        : `<span style="display:inline-block;background:${brand.primary};color:#FFFFFF;padding:8px 12px;font-family:${brand.fontStack};font-size:13px">${label}</span>`;
+      const body = href
+        ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
+        : inner;
+      return row(body, style);
+    }
+    case "legal": {
+      const text = mergeText(block.content || brand.disclaimer, person, brand).trim();
+      if (!text) return "";
+      return row(escapeHtml(text), style);
+    }
+    case "divider":
+      return row(
+        `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse"><tr><td style="border-top:2px solid ${colorOf(brand, block.style.color)};font-size:0;line-height:0">&nbsp;</td></tr></table>`,
+        style,
+      );
+    case "spacer":
+      return row(`<span style="font-size:0;line-height:${block.height}px">&nbsp;</span>`, style);
+    case "columns": {
+      const left = renderTree(block.columns[0], person, brand);
+      const right = renderTree(block.columns[1], person, brand);
+      return row(
+        `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td valign="top" style="padding-right:12px">${left}</td><td valign="top">${right}</td></tr></table>`,
+        style,
+      );
+    }
+    default: {
+      const exhaustive: never = block;
+      return exhaustive;
+    }
+  }
+}
+
+function row(inner: string, style: string): string {
+  return `<tr><td style="${style}">${inner}</td></tr>`;
+}
+
+function renderTree(blocks: Block[], person: Person, brand: BrandKit): string {
+  const rows = blocks.map((block) => renderBlock(block, person, brand)).filter(Boolean).join("");
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">${rows}</table>`;
+}
+
+export function renderHtml(doc: SignatureDocument, options: RenderOptions): string {
+  const tree = options.variant === "reply" ? doc.reply : doc.newMessage;
+  const html = renderTree(tree, options.person, options.brand);
+  return sanitizeHtml(html);
+}
