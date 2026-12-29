@@ -45,6 +45,10 @@ if (!libOnly) {
   writeFileSync(join(dist, "designer.css"), cssMatch?.[1] ?? "");
   cpSync(join(root, "demo/fonts"), join(dist, "fonts"), { recursive: true });
   cpSync(join(root, "demo/assets"), join(dist, "assets"), { recursive: true });
+  cpSync(join(root, "tokens"), join(dist, "tokens"), { recursive: true });
+  const tokenCss = readFileSync(join(root, "tokens/signops.tokens.css"), "utf8");
+  const designerCss = readFileSync(join(dist, "designer.css"), "utf8");
+  writeFileSync(join(dist, "designer.css"), `${tokenCss}\n${designerCss}`);
   writeFileSync(
     join(dist, "BUILD.txt"),
     "Static prototype output. Serve this directory. Entry: index.html\n",

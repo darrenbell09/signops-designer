@@ -1,6 +1,6 @@
 export const DESIGNER_CSS = `
 .sod-root{--sod-line:rgba(17,24,28,.08);--sod-ease:140ms cubic-bezier(.2,.8,.2,1);--sod-spring:220ms cubic-bezier(.16,1,.3,1);font:13px/1.45 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#11181C;background:#F7F7F8;border:0;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--sod-line),0 8px 24px rgba(17,24,28,.06);width:100%;max-width:100%;min-width:0}
-.sod-top,.sod-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;background:rgba(255,255,255,.86);backdrop-filter:blur(12px)}
+.sod-top,.sod-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;background:rgba(255,255,255,.78);backdrop-filter:blur(16px)}
 .sod-top{box-shadow:0 1px 0 var(--sod-line)}
 .sod-top h2{margin:0;font-size:15px;font-weight:600;letter-spacing:-0.03em}
 .sod-actions,.sod-tabs,.sod-mobile-tabs,.sod-row-actions,.sod-key-moves{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -53,7 +53,7 @@ export const DESIGNER_CSS = `
 .sod-insert.is-over,.sod-col-empty.is-over,.sod-beside.is-over{background:#0F766E;box-shadow:none;height:10px}
 .sod-layout-row{position:relative;padding:8px 8px 8px 28px;border-radius:8px}
 .sod-layout-row.selected{box-shadow:0 0 0 1px #0F766E}
-.sod-layout-cols{display:grid;gap:8px;align-items:stretch;min-width:0}
+.sod-layout-cols{display:grid;gap:6px;align-items:stretch;min-width:0}
 .sod-row-handle{position:absolute;left:4px;top:8px;border:0;background:transparent;color:#A1A1AA;font-size:10px;writing-mode:vertical-rl;cursor:grab;padding:0}
 .sod-layout-col{min-width:0;border-radius:6px;padding:2px}
 .sod-layout-col.selected{box-shadow:0 0 0 1px rgba(15,118,110,.45)}
@@ -67,14 +67,15 @@ export const DESIGNER_CSS = `
 .sod-block-body{min-width:0;overflow:hidden}
 .sod-inline{min-height:22px;padding:2px 4px;border-radius:4px;outline:none;box-shadow:0 0 0 1px #0F766E;background:#fff;white-space:pre-wrap}
 .sod-inline-tokens{margin-top:6px;max-height:48px;overflow:auto}
-.sod-mini{display:none;position:absolute;top:-12px;right:4px;z-index:5;gap:2px;padding:3px;background:rgba(255,255,255,.86);backdrop-filter:blur(10px);border-radius:6px;box-shadow:0 0 0 1px var(--sod-line),0 6px 16px rgba(17,24,28,.08)}
+.sod-mini{display:none;position:absolute;top:-12px;right:4px;z-index:5;gap:2px;padding:3px;background:rgba(255,255,255,.72);backdrop-filter:blur(16px);border-radius:6px;box-shadow:0 0 0 1px var(--sod-line),0 8px 20px rgba(17,24,28,.06)}
 .sod-block.selected > .sod-mini{display:flex;animation:sod-pop 180ms var(--sod-spring) both}
 .sod-mini button{display:flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 4px;border:0;border-radius:4px;background:transparent;cursor:pointer;font:600 11px "IBM Plex Sans",system-ui,sans-serif;color:#11181C}
 .sod-key-moves{grid-column:1 / -1;padding:4px 8px 2px}
 .sod-key-moves .sod-btn{height:24px;font-size:11px}
 @keyframes sod-pop{from{opacity:0;transform:translateY(4px) scale(.96)}to{opacity:1;transform:none}}
 .sod-field{display:flex;flex-direction:column;gap:6px;margin:0 0 10px;font-size:12px;color:#52525B}
-.sod-field input[type="text"],.sod-field textarea,.sod-field input[type="file"]{border:0;border-radius:6px;padding:7px 8px;font:12px "IBM Plex Sans",system-ui,sans-serif;color:#11181C;background:#FAFAFA;box-shadow:0 0 0 1px var(--sod-line)}
+.sod-field input[type="text"],.sod-field input[type="url"],.sod-field textarea,.sod-field input[type="file"]{border:0;border-radius:6px;padding:7px 8px;font:12px "IBM Plex Sans",system-ui,sans-serif;color:#11181C;background:#FAFAFA;box-shadow:0 0 0 1px var(--sod-line)}
+.sod-field input[aria-invalid="true"]{box-shadow:0 0 0 1px #BE123C}
 .sod-slider{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
 .sod-slider input[type="range"]{appearance:none;width:100%;height:24px;background:transparent}
 .sod-slider input[type="range"]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:#E4E4E7}
@@ -91,6 +92,15 @@ export const DESIGNER_CSS = `
 .sod-tokens{display:flex;flex-wrap:wrap;gap:4px}
 .sod-token{font:11px "IBM Plex Mono",ui-monospace,monospace;padding:3px 6px;border:0;border-radius:4px;background:#F4F4F5;color:#11181C;cursor:pointer}
 .sod-check{display:flex;gap:8px;align-items:center;margin:0 0 8px;font-size:12px;color:#11181C}
+.sod-section{margin:0 0 8px;padding:0;border:0}
+.sod-section summary{cursor:pointer;font-size:12px;font-weight:500;color:#11181C;padding:6px 0;list-style:none}
+.sod-section summary::-webkit-details-marker{display:none}
+.sod-section-body{padding:4px 0 8px}
+.sod-social-item{padding:8px 0;box-shadow:inset 0 -1px 0 var(--sod-line)}
+.sod-social-head{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.sod-social-head strong{flex:1;font-size:13px;font-weight:500}
+.sod-social-add{display:flex;gap:6px;margin:8px 0 12px}
+.sod-social-add select,.sod-field select{border:0;border-radius:6px;padding:7px 8px;font:12px "IBM Plex Sans",system-ui,sans-serif;color:#11181C;background:#FAFAFA;box-shadow:0 0 0 1px var(--sod-line)}
 .sod-warn{border-left:2px solid #D97706;border-radius:4px;padding:8px;margin:0 0 8px;font-size:12px;background:#FFFBEB}
 .sod-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;padding:14px}
 .sod-gallery-note{padding:14px 16px 0}

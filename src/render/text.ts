@@ -1,5 +1,6 @@
 import { mergeText } from "../model/tokens.ts";
 import type { Block, BrandKit, LayoutRow, Person, RenderOptions, SignatureDocument } from "../model/types.ts";
+import { resolveSocialHref } from "./social.ts";
 
 function personValue(person: Person, field: string, brand: BrandKit): string {
   if (field === "website_url") return person.website_url || brand.websiteUrl;
@@ -25,12 +26,7 @@ function renderBlock(block: Block, person: Person, brand: BrandKit): string {
         .join(block.layout === "stack" ? "\n" : block.separator);
     case "social":
       return block.networks
-        .map((network) => {
-          if (network === "linkedin") return person.linkedin_url;
-          if (network === "x") return person.x_url;
-          if (network === "github") return person.github_url;
-          return person.website_url || brand.websiteUrl;
-        })
+        .map((item) => resolveSocialHref(item, person, brand))
         .filter(Boolean)
         .join("\n");
     case "banner":

@@ -15,6 +15,13 @@ export const FIELD_TOKENS: FieldToken[] = [
   { key: "linkedin_url", label: "LinkedIn URL", group: "employee" },
   { key: "x_url", label: "X URL", group: "employee" },
   { key: "github_url", label: "GitHub URL", group: "employee" },
+  { key: "facebook_url", label: "Facebook URL", group: "employee" },
+  { key: "instagram_url", label: "Instagram URL", group: "employee" },
+  { key: "youtube_url", label: "YouTube URL", group: "employee" },
+  { key: "tiktok_url", label: "TikTok URL", group: "employee" },
+  { key: "threads_url", label: "Threads URL", group: "employee" },
+  { key: "bluesky_url", label: "Bluesky URL", group: "employee" },
+  { key: "mastodon_url", label: "Mastodon URL", group: "employee" },
   { key: "website_url", label: "Website URL", group: "employee" },
   { key: "brand_name", label: "Brand name", group: "brand" },
 ];
@@ -73,6 +80,13 @@ export const SAMPLE_PERSON: Person = {
   linkedin_url: "https://www.linkedin.com/in/example",
   x_url: "https://x.com/example",
   github_url: "",
+  facebook_url: "",
+  instagram_url: "https://www.instagram.com/example",
+  youtube_url: "",
+  tiktok_url: "",
+  threads_url: "",
+  bluesky_url: "",
+  mastodon_url: "",
   website_url: "https://northline.example",
 };
 

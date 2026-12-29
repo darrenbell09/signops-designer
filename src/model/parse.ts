@@ -16,6 +16,7 @@ import {
   isVAlign,
   safeHexOrEmpty,
 } from "./style.ts";
+import { parseSocialIconStyle, parseSocialItems } from "./social.ts";
 import {
   LEGACY_SCHEMA_VERSION,
   SCHEMA_VERSION,
@@ -25,7 +26,6 @@ import {
   type LayoutColumn,
   type LayoutRow,
   type SignatureDocument,
-  type SocialNetwork,
   type Visibility,
 } from "./types.ts";
 
@@ -82,12 +82,6 @@ function parseVisibility(value: unknown): Visibility {
     hideOnReply: raw.hideOnReply === true,
     hideOnMobile: raw.hideOnMobile === true,
   };
-}
-
-function parseNetworks(value: unknown): SocialNetwork[] {
-  if (!Array.isArray(value)) return ["linkedin", "website"];
-  const allowed: SocialNetwork[] = ["linkedin", "x", "website", "github"];
-  return value.filter((item): item is SocialNetwork => typeof item === "string" && (allowed as string[]).includes(item));
 }
 
 function parseFields(value: unknown): string[] {
@@ -148,8 +142,8 @@ export function parseBlock(value: unknown): Block {
       return {
         ...base,
         type,
-        networks: parseNetworks(raw.networks),
-        iconStyle: raw.iconStyle === "outline" || raw.iconStyle === "text" ? raw.iconStyle : "solid",
+        networks: parseSocialItems(raw.networks),
+        iconStyle: parseSocialIconStyle(raw.iconStyle),
         size: clampInt(raw.size, 16, 36, 22),
         color: isBrandColor(raw.color) ? raw.color : "primary",
         iconGap: clampInt(raw.iconGap, 0, 16, 6),

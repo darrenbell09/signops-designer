@@ -1,0 +1,95 @@
+import { mergeText } from "../model/tokens.ts";
+import { isHttpsUrl, networkInfo } from "../model/social.ts";
+import type {
+  BrandColor,
+  BrandKit,
+  Person,
+  RenderAppearance,
+  SocialBlock,
+  SocialItem,
+} from "../model/types.ts";
+import { escapeHtml, safeUrl } from "../sanitize/html.ts";
+
+const DARK_INK = "#F3F6F6";
+const DARK_MUTED = "#C5D0D2";
+const DARK_BRANDS = new Set(["x", "github", "tiktok", "threads"]);
+
+function safeHex(value: string, fallback: string): string {
+  return /^#[0-9A-Fa-f]{6}$/.test(value) ? value : fallback;
+}
+
+function colorOf(brand: BrandKit, key: BrandColor, appearance: RenderAppearance): string {
+  switch (key) {
+    case "primary":
+      return safeHex(brand.primary, "#0F766E");
+    case "accent":
+      return safeHex(brand.accent, "#C45C26");
+    case "muted":
+      return appearance === "dark" ? DARK_MUTED : safeHex(brand.muted, "#4B5B60");
+    case "ink":
+      return appearance === "dark" ? DARK_INK : safeHex(brand.ink, "#11181C");
+    default: {
+      const exhaustive: never = key;
+      return exhaustive;
+    }
+  }
+}
+
+export function resolveSocialHref(item: SocialItem, person: Person, brand: BrandKit): string {
+  if (item.link.kind === "url") return isHttpsUrl(item.link.url) ? item.link.url.trim() : "";
+  const token = item.link.token;
+  const merged = mergeText(`{{${token}}}`, person, brand).trim();
+  return safeUrl(merged);
+}
+
+function monoFolder(color: BrandColor, appearance: RenderAppearance): string {
+  if (appearance === "dark" && color === "ink") return "dark-ink";
+  if (appearance === "dark" && color === "muted") return "dark-muted";
+  return color;
+}
+
+export function socialIconSrc(item: SocialItem, block: SocialBlock, appearance: RenderAppearance): string {
+  const network = item.network;
+  switch (block.iconStyle) {
+    case "brand":
+      if (appearance === "dark" && DARK_BRANDS.has(network)) return `./assets/social/white/${network}.png`;
+      return `./assets/social/brand/${network}.png`;
+    case "mono":
+      return `./assets/social/mono/${monoFolder(block.color, appearance)}/${network}.png`;
+    case "badge-circle":
+    case "badge-square":
+      return `./assets/social/white/${network}.png`;
+    default: {
+      const exhaustive: never = block.iconStyle;
+      return exhaustive;
+    }
+  }
+}
+
+export function renderSocialBlock(
+  block: SocialBlock,
+  person: Person,
+  brand: BrandKit,
+  appearance: RenderAppearance,
+): string {
+  const fill = colorOf(brand, block.color, appearance);
+  const items = block.networks
+    .map((item) => {
+      const href = resolveSocialHref(item, person, brand);
+      const url = safeUrl(href);
+      if (!url) return "";
+      const label = networkInfo(item.network).label;
+      const src = socialIconSrc(item, block, appearance);
+      const badge = block.iconStyle === "badge-circle" || block.iconStyle === "badge-square";
+      const iconSize = badge ? Math.max(10, Math.round(block.size * 0.62)) : block.size;
+      const image = `<img src="${escapeHtml(src)}" alt="${escapeHtml(label)}" width="${iconSize}" height="${iconSize}" style="display:block;border:0;width:${iconSize}px;height:${iconSize}px" />`;
+      const radius = block.iconStyle === "badge-circle" ? "border-radius:50%;" : "";
+      const body = badge
+        ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td align="center" valign="middle" width="${block.size}" height="${block.size}" style="background:${fill};${radius}width:${block.size}px;height:${block.size}px">${image}</td></tr></table>`
+        : image;
+      return `<td style="padding-right:${block.iconGap}px"><a href="${escapeHtml(url)}" aria-label="${label}" style="text-decoration:none" target="_blank" rel="noopener noreferrer">${body}</a></td>`;
+    })
+    .filter(Boolean);
+  if (!items.length) return "";
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>${items.join("")}</tr></table>`;
+}

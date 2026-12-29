@@ -6,9 +6,26 @@ export type BrandFont = "brand" | "arial" | "georgia";
 export type Align = "left" | "center" | "right";
 export type VAlign = "top" | "middle" | "bottom";
 export type ContactLayout = "inline" | "stack";
-export type SocialNetwork = "linkedin" | "x" | "website" | "github";
+export type SocialNetwork =
+  | "linkedin"
+  | "x"
+  | "github"
+  | "facebook"
+  | "instagram"
+  | "youtube"
+  | "tiktok"
+  | "threads"
+  | "bluesky"
+  | "mastodon"
+  | "website";
 export type ImageSource = "brand" | "person" | "custom";
-export type IconStyle = "solid" | "outline" | "text";
+export type SocialIconStyle = "brand" | "mono" | "badge-circle" | "badge-square";
+export type SocialLink = { kind: "token"; token: string } | { kind: "url"; url: string };
+export type SocialItem = {
+  id: string;
+  network: SocialNetwork;
+  link: SocialLink;
+};
 export type BannerMode = "button" | "image";
 export type LineStyle = "solid" | "dashed" | "dotted";
 export type LabelStyle = "none" | "short" | "full";
@@ -80,8 +97,8 @@ export type ContactBlock = BlockBase & {
 
 export type SocialBlock = BlockBase & {
   type: "social";
-  networks: SocialNetwork[];
-  iconStyle: IconStyle;
+  networks: SocialItem[];
+  iconStyle: SocialIconStyle;
   size: number;
   color: BrandColor;
   iconGap: number;
@@ -194,6 +211,13 @@ export type Person = {
   linkedin_url: string;
   x_url: string;
   github_url: string;
+  facebook_url: string;
+  instagram_url: string;
+  youtube_url: string;
+  tiktok_url: string;
+  threads_url: string;
+  bluesky_url: string;
+  mastodon_url: string;
   website_url: string;
 };
 

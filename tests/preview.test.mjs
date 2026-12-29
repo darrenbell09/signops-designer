@@ -8,16 +8,17 @@ import {
   starterById,
 } from "../dist/signops-designer.mjs";
 
-test("seven starter layouts parse and render a name", () => {
-  assert.equal(STARTERS.length, 7);
+test("starter layouts parse and render, with Blank first", () => {
+  assert.equal(STARTERS[0]?.id, "blank");
+  assert.equal(STARTERS.length, 8);
   for (const starter of STARTERS) {
     const { html } = renderSignature({
       document: starter.document,
       person: SAMPLE_PERSON,
       brand: SAMPLE_BRAND,
     });
-    assert.match(html, /Maya Lin/);
     assert.match(html, /<table/);
+    if (starter.id !== "blank") assert.match(html, /Maya Lin/);
   }
 });
 
@@ -70,7 +71,9 @@ test("sample logo renders as an image and the divider keeps a visible rule", () 
   assert.match(html, /border-top:2px solid #0F766E/);
   assert.match(html, />ML</);
   assert.match(html, /aria-label="LinkedIn"/);
+  assert.match(html, /src="\.\/assets\/social\/brand\/linkedin\.png"/);
   assert.match(html, /<tr><td style="padding-right:6px"><a href="https:\/\/www\.linkedin\.com\/in\/example"/);
+  assert.doesNotMatch(html, /<svg/i);
   assert.match(html, /See this quarter/);
 });
 

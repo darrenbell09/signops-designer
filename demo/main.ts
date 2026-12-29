@@ -1,5 +1,5 @@
 import { parseDocument } from "../src/model/parse.ts";
-import { STARTERS, starterById } from "../src/model/starters.ts";
+import { STARTERS, blankDocument, starterById } from "../src/model/starters.ts";
 import { SAMPLE_BRAND, SAMPLE_PERSON } from "../src/model/tokens.ts";
 import { renderHtml } from "../src/render/html.ts";
 import { fitFrame } from "../src/editor/fitPreview.ts";
@@ -422,7 +422,7 @@ function signaturesView(): HTMLElement {
   const box = document.createElement("div");
   const create = button("Create Signature", "primary");
   create.addEventListener("click", () => {
-    const doc = starterById("classic");
+    const doc = blankDocument("New signature");
     const id = `sig-${Date.now().toString(36)}`;
     state.signatures.unshift({
       id,

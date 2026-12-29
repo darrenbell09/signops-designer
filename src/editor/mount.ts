@@ -24,7 +24,7 @@ import {
 } from "../model/ops.ts";
 import { cloneDocument, parseDocument, serializeDocument } from "../model/parse.ts";
 import { LAYOUT_PRESETS } from "../model/presets.ts";
-import { STARTERS } from "../model/starters.ts";
+import { STARTERS, blankDocument } from "../model/starters.ts";
 import { SAMPLE_BRAND, SAMPLE_PERSON } from "../model/tokens.ts";
 import type { Block, BlockType, BrandKit, DropTarget, LayoutRow, Person, RenderVariant, SignatureDocument, WidthPreset } from "../model/types.ts";
 import { renderHtml, renderRows } from "../render/html.ts";
@@ -100,15 +100,7 @@ function placeTabInk(root: HTMLElement): void {
 export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}): DesignerHandle {
   const person = options.person ?? SAMPLE_PERSON;
   const brand = options.brand ?? SAMPLE_BRAND;
-  let history: HistoryState = createHistory(options.document ? parseDocument(options.document) : parseDocument({
-    schemaVersion: 2,
-    id: "blank",
-    name: "Untitled signature",
-    brandKitId: "northline",
-    newMessage: [],
-    reply: [],
-    updatedAt: new Date().toISOString(),
-  }));
+  let history: HistoryState = createHistory(options.document ? parseDocument(options.document) : blankDocument());
   let versions: VersionRecord[] = [snapshotVersion(history.present, "Opened")];
   let selectedId: string | null = firstBlockId(history.present.newMessage);
   let selectedRowId: string | null = null;
@@ -250,7 +242,18 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     const box = el("div");
     box.append(el("p", { class: "sod-note sod-gallery-note" }, "Start from a layout or a finished starter. Previews use the current brand kit."));
     const grid = el("div", { class: "sod-gallery" });
+    const blank = LAYOUT_PRESETS.find((preset) => preset.id === "blank") ?? LAYOUT_PRESETS[0];
+    if (blank) {
+      grid.append(galleryCard(blank.name, blank.blurb, blank.rows(), () => {
+        const next = cloneDocument(history.present);
+        const rows = blank.rows();
+        selectedId = firstBlockId(rows);
+        showGallery = false;
+        commit(withTree(next, variant, rows));
+      }));
+    }
     for (const preset of LAYOUT_PRESETS) {
+      if (preset.id === "blank") continue;
       grid.append(galleryCard(preset.name, preset.blurb, preset.rows(), () => {
         const next = cloneDocument(history.present);
         const rows = preset.rows();
@@ -260,6 +263,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       }));
     }
     for (const starter of STARTERS) {
+      if (starter.id === "blank") continue;
       const rows = variant === "reply" ? starter.document.reply : starter.document.newMessage;
       grid.append(galleryCard(starter.name, starter.blurb, rows, () => {
         history = createHistory({ ...cloneDocument(starter.document), name: starter.name });

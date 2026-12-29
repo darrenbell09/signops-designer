@@ -1,8 +1,9 @@
 import { newId } from "./ids.ts";
 import { createColumn, createRow, rowFromBlocks } from "./layout.ts";
 import { createBlock } from "./ops.ts";
+import { createSocialItem } from "./social.ts";
 import { defaultStyle } from "./style.ts";
-import { SCHEMA_VERSION, type Block, type LayoutRow, type SignatureDocument } from "./types.ts";
+import { SCHEMA_VERSION, type Block, type LayoutRow, type SignatureDocument, type SocialNetwork } from "./types.ts";
 
 function text(id: string, content: string, style: Parameters<typeof defaultStyle>[0] = {}): Block {
   const block = createBlock("text");
@@ -34,10 +35,10 @@ function divider(id: string, color: "primary" | "accent" | "muted" = "primary"):
   return { ...block, id, style: defaultStyle({ color, paddingY: 6 }) };
 }
 
-function social(id: string, networks: ("linkedin" | "x" | "website" | "github")[]): Block {
+function social(id: string, networks: SocialNetwork[]): Block {
   const block = createBlock("social");
   if (block.type !== "social") return block;
-  return { ...block, id, networks };
+  return { ...block, id, networks: networks.map((network) => createSocialItem(network)) };
 }
 
 function banner(id: string): Block {
@@ -88,6 +89,12 @@ const replyCompact: LayoutRow[] = [
 ];
 
 export const STARTERS: { id: string; name: string; blurb: string; document: SignatureDocument }[] = [
+  {
+    id: "blank",
+    name: "Blank",
+    blurb: "One empty row. Add blocks when you are ready.",
+    document: doc("starter-blank", "Blank", [createRow([createColumn([], 100)])], [createRow([createColumn([], 100)])]),
+  },
   {
     id: "classic",
     name: "Classic details",
@@ -189,11 +196,14 @@ export const STARTERS: { id: string; name: string; blurb: string; document: Sign
 ];
 
 export function starterById(id: string): SignatureDocument {
-  const found = STARTERS.find((item) => item.id === id) ?? STARTERS[0];
+  const found = STARTERS.find((item) => item.id === id) ?? STARTERS.find((item) => item.id === "classic") ?? STARTERS[0];
   if (!found) throw new Error("No starters defined");
   return JSON.parse(JSON.stringify(found.document)) as SignatureDocument;
 }
 
 export function blankDocument(name = "Untitled signature"): SignatureDocument {
-  return doc(`sig_${Date.now().toString(36)}`, name, [], replyCompact);
+  const blank = STARTERS.find((item) => item.id === "blank");
+  if (!blank) throw new Error("Blank starter is missing");
+  const document = JSON.parse(JSON.stringify(blank.document)) as SignatureDocument;
+  return { ...document, id: `sig_${Date.now().toString(36)}`, name };
 }

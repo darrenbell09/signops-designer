@@ -57,9 +57,11 @@ test("schema version 1 documents migrate into rows", () => {
   assert.equal(loaded.newMessage[0]?.columns[0]?.blocks[0]?.type, "text");
 });
 
-test("blank document starts with an empty new-message tree and a reply tree", () => {
+test("blank document starts with one empty row", () => {
   const doc = blankDocument("Draft");
   assert.equal(doc.name, "Draft");
-  assert.equal(doc.newMessage.length, 0);
-  assert.ok(doc.reply.length > 0);
+  assert.equal(doc.newMessage.length, 1);
+  assert.equal(doc.newMessage[0]?.columns.length, 1);
+  assert.equal(doc.newMessage[0]?.columns[0]?.blocks.length, 0);
+  assert.equal(doc.reply.length, 1);
 });

@@ -16,6 +16,12 @@ export type LayoutPreset = {
 
 export const LAYOUT_PRESETS: LayoutPreset[] = [
   {
+    id: "blank",
+    name: "Blank",
+    blurb: "One empty row.",
+    rows: () => [createRow([createColumn([], 100)])],
+  },
+  {
     id: "photo-left",
     name: "Photo left",
     blurb: "Portrait beside name, title, and contact.",

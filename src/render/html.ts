@@ -8,9 +8,9 @@ import type {
   RenderAppearance,
   RenderOptions,
   SignatureDocument,
-  SocialNetwork,
 } from "../model/types.ts";
 import { escapeHtml, safeImageSrc, safeUrl, sanitizeHtml } from "../sanitize/html.ts";
+import { renderSocialBlock } from "./social.ts";
 
 const DARK_SURFACE = "#1C2426";
 const DARK_INK = "#F3F6F6";
@@ -115,23 +115,6 @@ function wrapLink(href: string, inner: string, paint: Paint): string {
   return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
 }
 
-function socialTarget(network: SocialNetwork, person: Person, brand: BrandKit): { href: string; label: string; mark: string } {
-  switch (network) {
-    case "linkedin":
-      return { href: person.linkedin_url, label: "LinkedIn", mark: "in" };
-    case "x":
-      return { href: person.x_url, label: "X", mark: "x" };
-    case "github":
-      return { href: person.github_url, label: "GitHub", mark: "gh" };
-    case "website":
-      return { href: person.website_url || brand.websiteUrl, label: "Web", mark: "w" };
-    default: {
-      const exhaustive: never = network;
-      return exhaustive;
-    }
-  }
-}
-
 function fieldLabel(field: string, style: "none" | "short" | "full"): string {
   if (style === "none") return "";
   const short: Record<string, string> = { email: "E", phone: "P", mobile: "M", website_url: "W" };
@@ -194,23 +177,8 @@ function renderBlock(block: Block, paint: Paint): string {
       if (!parts.length) return "";
       return parts.join(block.layout === "stack" ? "<br />" : escapeHtml(block.separator));
     }
-    case "social": {
-      const fill = colorOf(paint.brand, block.color, paint.appearance);
-      const ink = block.iconStyle === "solid" ? "#FFFFFF" : fill;
-      const bg = block.iconStyle === "solid" ? fill : "transparent";
-      const border = block.iconStyle === "outline" ? `border:1px solid ${fill};` : "";
-      const items = block.networks
-        .map((network) => {
-          const target = socialTarget(network, paint.person, paint.brand);
-          const url = safeUrl(target.href);
-          if (!url) return "";
-          const mark = block.iconStyle === "text" ? escapeHtml(target.label) : target.mark;
-          return `<td style="padding-right:${block.iconGap}px"><a href="${escapeHtml(url)}" aria-label="${target.label}" style="text-decoration:none;color:${ink}" target="_blank" rel="noopener noreferrer"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td align="center" valign="middle" width="${block.size}" height="${block.size}" style="background:${bg};color:${ink};${border}font-family:${safeFontStack(paint.brand.fontStack)};font-size:10px;font-weight:700;width:${block.size}px;height:${block.size}px">${mark}</td></tr></table></a></td>`;
-        })
-        .filter(Boolean);
-      if (!items.length) return "";
-      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>${items.join("")}</tr></table>`;
-    }
+    case "social":
+      return renderSocialBlock(block, paint.person, paint.brand, paint.appearance);
     case "banner": {
       const label = escapeHtml(mergeText(block.label, paint.person, paint.brand) || "Learn more");
       const img = safeImageSrc(block.imageUrl || (block.mode === "image" ? paint.brand.bannerUrl : ""));

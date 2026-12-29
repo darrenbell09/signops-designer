@@ -8,6 +8,7 @@ import type {
   WidthPreset,
 } from "../model/types.ts";
 import { el } from "./dom.ts";
+import { renderSocialInspector } from "./socialInspector.ts";
 
 export type InspectorActions = {
   patchBlock: (id: string, patch: Partial<Block>) => void;
@@ -155,103 +156,116 @@ function rowControls(pane: HTMLElement, row: LayoutRow, actions: InspectorAction
   pane.append(actionsRow);
 }
 
+function section(title: string, open: boolean, build: (body: HTMLElement) => void): HTMLElement {
+  const box = document.createElement("details");
+  box.className = "sod-section";
+  box.open = open;
+  const summary = document.createElement("summary");
+  summary.textContent = title;
+  const body = el("div", { class: "sod-section-body" });
+  build(body);
+  box.append(summary, body);
+  return box;
+}
+
 function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, actions: InspectorActions): void {
   const patchStyle = (style: Partial<Block["style"]>) => actions.patchBlock(selected.id, { style: { ...selected.style, ...style } });
-  pane.append(field("Color", swatches(brand, selected.style.color, (color) => patchStyle({ color }))));
-  pane.append(field("Font", segment(["brand", "arial", "georgia"], selected.style.font, (font) => {
-    if (font === "brand" || font === "arial" || font === "georgia") patchStyle({ font });
-  })));
-  pane.append(slider("Size", selected.style.fontSize, 10, 28, (fontSize) => patchStyle({ fontSize })));
-  pane.append(slider("Weight", selected.style.fontWeight, 400, 700, (fontWeight) => patchStyle({ fontWeight, bold: fontWeight >= 600 })));
-  pane.append(slider("Line height", Math.round(selected.style.lineHeight * 10), 10, 20, (value) => patchStyle({ lineHeight: value / 10 })));
-  pane.append(slider("Tracking", Math.round(selected.style.letterSpacing * 10), -10, 40, (value) => patchStyle({ letterSpacing: value / 10 })));
-  pane.append(field("Align", segment(["left", "center", "right"], selected.style.align, (align) => {
-    if (align === "left" || align === "center" || align === "right") patchStyle({ align });
-  })));
-  pane.append(field("Link", textInput(selected.style.link, (link) => patchStyle({ link }))));
-  pane.append(slider("Padding", selected.spacing.padding, 0, 24, (padding) => actions.patchBlock(selected.id, { spacing: { ...selected.spacing, padding } })));
-  pane.append(slider("Margin", selected.spacing.margin, 0, 24, (margin) => actions.patchBlock(selected.id, { spacing: { ...selected.spacing, margin } })));
-  pane.append(check("Hide on reply", selected.visibility.hideOnReply, (hideOnReply) => actions.patchBlock(selected.id, { visibility: { ...selected.visibility, hideOnReply } })));
-  pane.append(check("Hide on mobile", selected.visibility.hideOnMobile, (hideOnMobile) => actions.patchBlock(selected.id, { visibility: { ...selected.visibility, hideOnMobile } })));
-
-  if (selected.type === "text" || selected.type === "legal") {
-    const area = el("textarea", { rows: "3" });
-    area.value = selected.content;
-    area.addEventListener("change", () => actions.patchBlock(selected.id, { content: area.value }));
-    pane.append(field("Text", area));
-    const tokens = el("div", { class: "sod-tokens" });
-    for (const token of FIELD_TOKENS) {
-      const chip = el("button", { class: "sod-token", type: "button" }, `{{${token.key}}}`);
-      chip.addEventListener("click", () => actions.patchBlock(selected.id, { content: `${selected.content}{{${token.key}}}` }));
-      tokens.append(chip);
+  pane.append(section("Content", true, (body) => {
+    if (selected.type === "text" || selected.type === "legal") {
+      const area = el("textarea", { rows: "3" });
+      area.value = selected.content;
+      area.addEventListener("change", () => actions.patchBlock(selected.id, { content: area.value }));
+      body.append(field("Text", area));
+      const tokens = el("div", { class: "sod-tokens" });
+      for (const token of FIELD_TOKENS) {
+        const chip = el("button", { class: "sod-token", type: "button" }, `{{${token.key}}}`);
+        chip.addEventListener("click", () => actions.patchBlock(selected.id, { content: `${selected.content}{{${token.key}}}` }));
+        tokens.append(chip);
+      }
+      body.append(el("p", { class: "sod-label" }, "INSERT FIELD"), tokens);
     }
-    pane.append(el("p", { class: "sod-label" }, "INSERT FIELD"), tokens);
-  }
-  if (selected.type === "logo" || selected.type === "photo") {
-    pane.append(field("Source", segment(["brand", "person", "custom"], selected.source, (source) => {
-      if (source === "brand" || source === "person" || source === "custom") actions.patchBlock(selected.id, { source });
-    })));
-    pane.append(field("Image URL", textInput(selected.src, (src) => actions.patchBlock(selected.id, { src, source: "custom" }))));
-    pane.append(field("Upload", upload((src) => actions.patchBlock(selected.id, { src, source: "custom" }))));
-    pane.append(slider(selected.type === "logo" ? "Width" : "Size", selected.type === "logo" ? selected.width : selected.size, 32, 160, (value) => {
-      actions.patchBlock(selected.id, selected.type === "logo" ? { width: value } : { size: value });
-    }));
-    pane.append(slider("Radius", selected.radius, 0, 40, (radius) => actions.patchBlock(selected.id, { radius })));
-    pane.append(field("Alt text", textInput(selected.alt, (alt) => actions.patchBlock(selected.id, { alt }))));
-    pane.append(field("Image link", textInput(selected.type === "logo" ? selected.href : selected.href, (href) => actions.patchBlock(selected.id, { href }))));
-  }
-  if (selected.type === "contact") {
-    const fields = ["email", "phone", "mobile", "website_url"];
-    for (const name of fields) {
-      pane.append(check(name, selected.fields.includes(name), (on) => {
-        const next = on ? [...selected.fields, name] : selected.fields.filter((item) => item !== name);
-        actions.patchBlock(selected.id, { fields: next });
+    if (selected.type === "logo" || selected.type === "photo") {
+      body.append(field("Source", segment(["brand", "person", "custom"], selected.source, (source) => {
+        if (source === "brand" || source === "person" || source === "custom") actions.patchBlock(selected.id, { source });
+      })));
+      body.append(field("Image URL", textInput(selected.src, (src) => actions.patchBlock(selected.id, { src, source: "custom" }))));
+      body.append(field("Upload", upload((src) => actions.patchBlock(selected.id, { src, source: "custom" }))));
+      body.append(slider(selected.type === "logo" ? "Width" : "Size", selected.type === "logo" ? selected.width : selected.size, 32, 160, (value) => {
+        actions.patchBlock(selected.id, selected.type === "logo" ? { width: value } : { size: value });
       }));
+      body.append(slider("Radius", selected.radius, 0, 40, (radius) => actions.patchBlock(selected.id, { radius })));
+      body.append(field("Alt text", textInput(selected.alt, (alt) => actions.patchBlock(selected.id, { alt }))));
+      body.append(field("Image link", textInput(selected.href, (href) => actions.patchBlock(selected.id, { href }))));
     }
-    pane.append(check("Icons", selected.icons, (icons) => actions.patchBlock(selected.id, { icons })));
-    pane.append(field("Separator", textInput(selected.separator, (separator) => actions.patchBlock(selected.id, { separator }))));
-    pane.append(field("Labels", segment(["none", "short", "full"], selected.labelStyle, (labelStyle) => {
-      if (labelStyle === "none" || labelStyle === "short" || labelStyle === "full") actions.patchBlock(selected.id, { labelStyle });
-    })));
-    pane.append(field("Layout", segment(["inline", "stack"], selected.layout, (layout) => {
-      if (layout === "inline" || layout === "stack") actions.patchBlock(selected.id, { layout });
-    })));
-  }
-  if (selected.type === "social") {
-    for (const network of ["linkedin", "x", "website", "github"] as const) {
-      pane.append(check(network, selected.networks.includes(network), (on) => {
-        const networks = on ? [...selected.networks, network] : selected.networks.filter((item) => item !== network);
-        actions.patchBlock(selected.id, { networks });
-      }));
+    if (selected.type === "contact") {
+      const fields = ["email", "phone", "mobile", "website_url"];
+      for (const name of fields) {
+        body.append(check(name, selected.fields.includes(name), (on) => {
+          const next = on ? [...selected.fields, name] : selected.fields.filter((item) => item !== name);
+          actions.patchBlock(selected.id, { fields: next });
+        }));
+      }
+      body.append(field("Layout", segment(["inline", "stack"], selected.layout, (layout) => {
+        if (layout === "inline" || layout === "stack") actions.patchBlock(selected.id, { layout });
+      })));
     }
-    pane.append(field("Icon style", segment(["solid", "outline", "text"], selected.iconStyle, (iconStyle) => {
-      if (iconStyle === "solid" || iconStyle === "outline" || iconStyle === "text") actions.patchBlock(selected.id, { iconStyle });
+    if (selected.type === "social") {
+      renderSocialInspector(body, brand, selected, (patch) => actions.patchBlock(selected.id, patch));
+      body.append(slider("Icon size", selected.size, 16, 36, (size) => actions.patchBlock(selected.id, { size })));
+    }
+    if (selected.type === "banner") {
+      body.append(field("Mode", segment(["button", "image"], selected.mode, (mode) => {
+        if (mode === "button" || mode === "image") actions.patchBlock(selected.id, { mode });
+      })));
+      body.append(field("Label", textInput(selected.label, (label) => actions.patchBlock(selected.id, { label }))));
+      body.append(field("Link", textInput(selected.href, (href) => actions.patchBlock(selected.id, { href }))));
+      body.append(field("Image URL", textInput(selected.imageUrl, (imageUrl) => actions.patchBlock(selected.id, { imageUrl, mode: "image" }))));
+      body.append(field("Upload", upload((imageUrl) => actions.patchBlock(selected.id, { imageUrl, mode: "image" }))));
+    }
+    if (selected.type === "divider") {
+      body.append(field("Style", segment(["solid", "dashed", "dotted"], selected.lineStyle, (lineStyle) => {
+        if (lineStyle === "solid" || lineStyle === "dashed" || lineStyle === "dotted") actions.patchBlock(selected.id, { lineStyle });
+      })));
+      body.append(slider("Thickness", selected.thickness, 1, 6, (thickness) => actions.patchBlock(selected.id, { thickness })));
+      body.append(slider("Width %", selected.widthPercent, 20, 100, (widthPercent) => actions.patchBlock(selected.id, { widthPercent })));
+    }
+    if (selected.type === "spacer") {
+      body.append(slider("Height", selected.height, 4, 48, (height) => actions.patchBlock(selected.id, { height })));
+    }
+    if (selected.type !== "social") {
+      body.append(field("Color", swatches(brand, selected.style.color, (color) => patchStyle({ color }))));
+      body.append(field("Align", segment(["left", "center", "right"], selected.style.align, (align) => {
+        if (align === "left" || align === "center" || align === "right") patchStyle({ align });
+      })));
+      body.append(slider("Size", selected.style.fontSize, 10, 28, (fontSize) => patchStyle({ fontSize })));
+    }
+  }));
+  pane.append(section("Advanced", false, (body) => {
+    body.append(field("Font", segment(["brand", "arial", "georgia"], selected.style.font, (font) => {
+      if (font === "brand" || font === "arial" || font === "georgia") patchStyle({ font });
     })));
-    pane.append(slider("Icon size", selected.size, 16, 36, (size) => actions.patchBlock(selected.id, { size })));
-    pane.append(field("Icon color", swatches(brand, selected.color, (color) => actions.patchBlock(selected.id, { color }))));
-    pane.append(slider("Icon spacing", selected.iconGap, 0, 16, (iconGap) => actions.patchBlock(selected.id, { iconGap })));
-  }
-  if (selected.type === "banner") {
-    pane.append(field("Mode", segment(["button", "image"], selected.mode, (mode) => {
-      if (mode === "button" || mode === "image") actions.patchBlock(selected.id, { mode });
-    })));
-    pane.append(field("Label", textInput(selected.label, (label) => actions.patchBlock(selected.id, { label }))));
-    pane.append(field("Link", textInput(selected.href, (href) => actions.patchBlock(selected.id, { href }))));
-    pane.append(field("Image URL", textInput(selected.imageUrl, (imageUrl) => actions.patchBlock(selected.id, { imageUrl, mode: "image" }))));
-    pane.append(field("Upload", upload((imageUrl) => actions.patchBlock(selected.id, { imageUrl, mode: "image" }))));
-    pane.append(field("Button color", swatches(brand, selected.background, (background) => actions.patchBlock(selected.id, { background }))));
-    pane.append(slider("Pad X", selected.padX, 4, 24, (padX) => actions.patchBlock(selected.id, { padX })));
-    pane.append(slider("Pad Y", selected.padY, 2, 20, (padY) => actions.patchBlock(selected.id, { padY })));
-  }
-  if (selected.type === "divider") {
-    pane.append(field("Style", segment(["solid", "dashed", "dotted"], selected.lineStyle, (lineStyle) => {
-      if (lineStyle === "solid" || lineStyle === "dashed" || lineStyle === "dotted") actions.patchBlock(selected.id, { lineStyle });
-    })));
-    pane.append(slider("Thickness", selected.thickness, 1, 6, (thickness) => actions.patchBlock(selected.id, { thickness })));
-    pane.append(field("Rule color", swatches(brand, selected.style.color, (color) => patchStyle({ color }))));
-    pane.append(slider("Width %", selected.widthPercent, 20, 100, (widthPercent) => actions.patchBlock(selected.id, { widthPercent })));
-  }
-  if (selected.type === "spacer") {
-    pane.append(slider("Height", selected.height, 4, 48, (height) => actions.patchBlock(selected.id, { height })));
-  }
+    body.append(slider("Weight", selected.style.fontWeight, 400, 700, (fontWeight) => patchStyle({ fontWeight, bold: fontWeight >= 600 })));
+    body.append(slider("Line height", Math.round(selected.style.lineHeight * 10), 10, 20, (value) => patchStyle({ lineHeight: value / 10 })));
+    body.append(slider("Tracking", Math.round(selected.style.letterSpacing * 10), -10, 40, (value) => patchStyle({ letterSpacing: value / 10 })));
+    body.append(field("Link", textInput(selected.style.link, (link) => patchStyle({ link }))));
+    body.append(slider("Padding", selected.spacing.padding, 0, 24, (padding) => actions.patchBlock(selected.id, { spacing: { ...selected.spacing, padding } })));
+    body.append(slider("Margin", selected.spacing.margin, 0, 24, (margin) => actions.patchBlock(selected.id, { spacing: { ...selected.spacing, margin } })));
+    if (selected.type === "contact") {
+      body.append(check("Icons", selected.icons, (icons) => actions.patchBlock(selected.id, { icons })));
+      body.append(field("Separator", textInput(selected.separator, (separator) => actions.patchBlock(selected.id, { separator }))));
+      body.append(field("Labels", segment(["none", "short", "full"], selected.labelStyle, (labelStyle) => {
+        if (labelStyle === "none" || labelStyle === "short" || labelStyle === "full") actions.patchBlock(selected.id, { labelStyle });
+      })));
+    }
+    if (selected.type === "social") {
+      body.append(slider("Icon spacing", selected.iconGap, 0, 16, (iconGap) => actions.patchBlock(selected.id, { iconGap })));
+    }
+    if (selected.type === "banner") {
+      body.append(field("Button color", swatches(brand, selected.background, (background) => actions.patchBlock(selected.id, { background }))));
+      body.append(slider("Pad X", selected.padX, 4, 24, (padX) => actions.patchBlock(selected.id, { padX })));
+      body.append(slider("Pad Y", selected.padY, 2, 20, (padY) => actions.patchBlock(selected.id, { padY })));
+    }
+    body.append(check("Hide on reply", selected.visibility.hideOnReply, (hideOnReply) => actions.patchBlock(selected.id, { visibility: { ...selected.visibility, hideOnReply } })));
+    body.append(check("Hide on mobile", selected.visibility.hideOnMobile, (hideOnMobile) => actions.patchBlock(selected.id, { visibility: { ...selected.visibility, hideOnMobile } })));
+  }));
 }
