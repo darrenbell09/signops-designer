@@ -44,35 +44,53 @@ export const STARTERS: { id: string; name: string; blurb: string; document: Sign
   {
     id: "classic",
     name: "Classic details",
-    blurb: "Wordmark, name, a teal rule, stacked contact lines, and social links.",
+    blurb: "Logo, initials, name, title, contact rows, social icons, and a banner.",
     document: doc("starter-classic", "Classic details", [
-      block({ id: "c_logo", type: "logo", style: defaultStyle({ paddingY: 0 }), width: 132, href: "{{website_url}}" }),
+      block({ id: "c_logo", type: "logo", style: defaultStyle({ paddingY: 0 }), width: 52, href: "{{website_url}}" }),
       block({
-        id: "c_name",
-        type: "text",
-        style: defaultStyle({ bold: true, fontSize: 18, color: "primary", paddingY: 4 }),
-        content: "{{display_name}}",
-      }),
-      block({
-        id: "c_title",
-        type: "text",
-        style: defaultStyle({ color: "muted", fontSize: 13, paddingY: 1 }),
-        content: "{{job_title}} · {{department}}",
+        id: "c_cols",
+        type: "columns",
+        style: defaultStyle({ paddingY: 6 }),
+        columns: [
+          [block({ id: "c_photo", type: "photo", style: defaultStyle({ paddingY: 0 }), size: 68 })],
+          [
+            block({
+              id: "c_name",
+              type: "text",
+              style: defaultStyle({ bold: true, fontSize: 18, color: "primary", paddingY: 0 }),
+              content: "{{display_name}}",
+            }),
+            block({
+              id: "c_title",
+              type: "text",
+              style: defaultStyle({ color: "muted", fontSize: 13, paddingY: 2 }),
+              content: "{{job_title}} · {{department}}",
+            }),
+            block({
+              id: "c_contact",
+              type: "contact",
+              style: defaultStyle({ fontSize: 12, paddingY: 2 }),
+              fields: ["email", "phone", "mobile"],
+              separator: " · ",
+              layout: "stack",
+            }),
+          ],
+        ],
       }),
       block({ id: "c_div", type: "divider", style: defaultStyle({ color: "primary", paddingY: 6 }) }),
       block({
-        id: "c_contact",
-        type: "contact",
-        style: defaultStyle({ fontSize: 12, paddingY: 2 }),
-        fields: ["email", "phone", "mobile", "website_url"],
-        separator: " · ",
-        layout: "stack",
-      }),
-      block({
         id: "c_social",
         type: "social",
-        style: defaultStyle({ color: "primary", fontSize: 12, paddingY: 6 }),
+        style: defaultStyle({ color: "primary", fontSize: 12, paddingY: 4 }),
         networks: ["linkedin", "x", "website"],
+      }),
+      block({
+        id: "c_banner",
+        type: "banner",
+        style: defaultStyle({ paddingY: 6 }),
+        label: "See this quarter's briefing",
+        href: "{{website_url}}",
+        imageUrl: "",
       }),
     ], replyCompact),
   },
@@ -114,7 +132,7 @@ export const STARTERS: { id: string; name: string; blurb: string; document: Sign
         ],
       }),
       block({ id: "rail_div", type: "divider", style: defaultStyle({ color: "accent", paddingY: 8 }) }),
-      block({ id: "rail_logo", type: "logo", style: defaultStyle({ paddingY: 2 }), width: 120, href: "{{website_url}}" }),
+      block({ id: "rail_logo", type: "logo", style: defaultStyle({ paddingY: 2 }), width: 52, href: "{{website_url}}" }),
     ], replyCompact),
   },
   {
@@ -156,7 +174,7 @@ export const STARTERS: { id: string; name: string; blurb: string; document: Sign
     name: "Social and banner",
     blurb: "Identity, social links, and one call-to-action.",
     document: doc("starter-promo", "Social and banner", [
-      block({ id: "p_logo", type: "logo", style: defaultStyle({ paddingY: 0 }), width: 124, href: "{{website_url}}" }),
+      block({ id: "p_logo", type: "logo", style: defaultStyle({ paddingY: 0 }), width: 52, href: "{{website_url}}" }),
       block({
         id: "p_name",
         type: "text",
@@ -233,7 +251,7 @@ export const STARTERS: { id: string; name: string; blurb: string; document: Sign
     name: "Executive offices",
     blurb: "Title, office, and several contact lines for leadership mail.",
     document: doc("starter-exec", "Executive offices", [
-      block({ id: "e_logo", type: "logo", style: defaultStyle({ paddingY: 0 }), width: 140, href: "{{website_url}}" }),
+      block({ id: "e_logo", type: "logo", style: defaultStyle({ paddingY: 0 }), width: 52, href: "{{website_url}}" }),
       block({
         id: "e_name",
         type: "text",

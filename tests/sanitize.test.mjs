@@ -26,6 +26,22 @@ test("sanitizer strips script tags, handlers, and unsafe URLs", () => {
   }
 });
 
+test("sanitizer keeps a short social icon label and drops markup in that label", () => {
+  const kept = sanitizeHtml('<a href="https://northline.example/" aria-label="LinkedIn">in</a>');
+  assert.match(kept, /aria-label="LinkedIn"/);
+  assert.equal(
+    sanitizeHtml('<a href="https://northline.example/" aria-label="LinkedIn!">in</a>'),
+    '<a href="https://northline.example/">in</a>',
+  );
+});
+
+test("sanitizer keeps a same-origin sample logo and drops parent paths", () => {
+  const kept = sanitizeHtml('<img src="./assets/logo.svg" alt="Northline" />');
+  assert.match(kept, /src="\.\/assets\/logo\.svg"/);
+  assert.equal(sanitizeHtml('<img src="./../secret.svg" alt="x" />'), "<img alt=\"x\" />");
+  assert.equal(sanitizeHtml('<img src="//evil.example/x.svg" alt="x" />'), "<img alt=\"x\" />");
+});
+
 test("sanitizer keeps safe signature markup", () => {
   const clean = sanitizeHtml(
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td style="color:#11181C;font-size:13px"><a href="https://northline.example" target="_blank" rel="noopener noreferrer">Site</a></td></tr></table>`,

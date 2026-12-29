@@ -59,6 +59,21 @@ test("dark preview places a dark transparent logo on a light plate", () => {
   assert.match(html, /logo\.png/);
 });
 
+test("sample logo renders as an image and the divider keeps a visible rule", () => {
+  const { html } = renderSignature({
+    document: starterById("classic"),
+    person: SAMPLE_PERSON,
+    brand: SAMPLE_BRAND,
+  });
+  assert.match(html, /<img src="\.\/assets\/logo\.svg"/);
+  assert.match(html, /width="52"/);
+  assert.match(html, /border-top:2px solid #0F766E/);
+  assert.match(html, />ML</);
+  assert.match(html, /aria-label="LinkedIn"/);
+  assert.match(html, /<tr><td style="padding-right:6px"><a href="https:\/\/www\.linkedin\.com\/in\/example"/);
+  assert.match(html, /See this quarter/);
+});
+
 test("missing photo falls back to initials", () => {
   const { html } = renderSignature({
     document: starterById("rail"),

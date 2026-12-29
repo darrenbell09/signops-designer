@@ -17,7 +17,7 @@ const ALLOWED_ATTRS: Record<string, Set<string>> = {
   tbody: new Set([]),
   tr: new Set([]),
   td: new Set(["width", "align", "valign", "style", "colspan"]),
-  a: new Set(["href", "style", "target", "rel"]),
+  a: new Set(["href", "style", "target", "rel", "aria-label"]),
   img: new Set(["src", "alt", "width", "height", "style", "border"]),
   span: new Set(["style"]),
   br: new Set([]),
@@ -62,6 +62,16 @@ export function safeUrl(value: string): string {
   }
 }
 
+const RELATIVE_IMAGE = /^\.\/[A-Za-z0-9][A-Za-z0-9._/-]*\.(?:svg|png|jpe?g|gif|webp)$/i;
+
+export function safeImageSrc(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.includes("..") || trimmed.startsWith("//")) return "";
+  if (RELATIVE_IMAGE.test(trimmed)) return trimmed;
+  const absolute = safeUrl(trimmed);
+  return absolute.startsWith("https:") ? absolute : "";
+}
+
 function sanitizeStyle(value: string): string {
   const compact = value.replace(/\s+/g, " ").trim();
   if (!compact) return "";
@@ -73,8 +83,12 @@ function sanitizeAttr(tag: string, name: string, value: string): string | null {
   const allowed = ALLOWED_ATTRS[tag];
   if (!allowed || !allowed.has(name)) return null;
   if (name.startsWith("on")) return null;
-  if (name === "href" || name === "src") {
+  if (name === "href") {
     const url = safeUrl(value);
+    return url ? url : null;
+  }
+  if (name === "src") {
+    const url = safeImageSrc(value);
     return url ? url : null;
   }
   if (name === "style") {
@@ -83,6 +97,7 @@ function sanitizeAttr(tag: string, name: string, value: string): string | null {
   }
   if (name === "target") return value === "_blank" ? "_blank" : null;
   if (name === "rel") return "noopener noreferrer";
+  if (name === "aria-label") return /^[A-Za-z0-9 .'-]{1,40}$/.test(value) ? value : null;
   if (/[<>"]/.test(value)) return null;
   return value;
 }

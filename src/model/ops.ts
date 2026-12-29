@@ -7,7 +7,7 @@ export function createBlock(type: BlockType): Block {
   const style = defaultStyle();
   switch (type) {
     case "logo":
-      return { id, type, style, width: 120, href: "{{website_url}}" };
+      return { id, type, style, width: 52, href: "{{website_url}}" };
     case "photo":
       return { id, type, style, size: 64 };
     case "text":
@@ -115,22 +115,50 @@ export function insertBlock(blocks: Block[], block: Block, index = blocks.length
 
 export function moveBlock(blocks: Block[], id: string, toIndex: number): Block[] {
   const from = blocks.findIndex((block) => block.id === id);
-  if (from < 0) return blocks;
-  const next = [...blocks];
-  const [item] = next.splice(from, 1);
-  if (!item) return blocks;
-  const dest = from < toIndex ? toIndex - 1 : toIndex;
-  next.splice(Math.max(0, Math.min(dest, next.length)), 0, item);
-  return next;
+  if (from >= 0) {
+    const next = [...blocks];
+    const [item] = next.splice(from, 1);
+    if (!item) return blocks;
+    const dest = from < toIndex ? toIndex - 1 : toIndex;
+    next.splice(Math.max(0, Math.min(dest, next.length)), 0, item);
+    return next;
+  }
+  return blocks.map((block) => {
+    if (block.type !== "columns") return block;
+    return {
+      ...block,
+      columns: [moveBlock(block.columns[0], id, toIndex), moveBlock(block.columns[1], id, toIndex)],
+    };
+  });
 }
 
 export function duplicateBlock(blocks: Block[], id: string): Block[] {
   const index = blocks.findIndex((block) => block.id === id);
-  if (index < 0) return blocks;
-  const source = blocks[index];
-  if (!source) return blocks;
-  const copy = reidentify(source);
-  return insertBlock(blocks, copy, index + 1);
+  if (index >= 0) {
+    const source = blocks[index];
+    if (!source) return blocks;
+    return insertBlock(blocks, reidentify(source), index + 1);
+  }
+  return blocks.map((block) => {
+    if (block.type !== "columns") return block;
+    return {
+      ...block,
+      columns: [duplicateBlock(block.columns[0], id), duplicateBlock(block.columns[1], id)],
+    };
+  });
+}
+
+export function siblingIndex(blocks: Block[], id: string): number {
+  const direct = blocks.findIndex((block) => block.id === id);
+  if (direct >= 0) return direct;
+  for (const block of blocks) {
+    if (block.type !== "columns") continue;
+    const nested = siblingIndex(block.columns[0], id);
+    if (nested >= 0) return nested;
+    const right = siblingIndex(block.columns[1], id);
+    if (right >= 0) return right;
+  }
+  return -1;
 }
 
 function reidentify(block: Block): Block {

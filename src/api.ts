@@ -1,5 +1,6 @@
 import { checkDeliverability } from "./checks/deliverability.ts";
 import { isDarkLogoOnTransparent } from "./checks/darkLogo.ts";
+import { duplicateBlock, moveBlock, removeBlock, siblingIndex } from "./model/ops.ts";
 import { cloneDocument, parseDocument, serializeDocument } from "./model/parse.ts";
 import { STARTERS, blankDocument, starterById } from "./model/starters.ts";
 import { SAMPLE_BRAND, SAMPLE_PERSON, fieldCatalog } from "./model/tokens.ts";
@@ -46,7 +47,11 @@ export {
   checkDeliverability,
   cloneDocument,
   fieldCatalog,
+  duplicateBlock,
   isDarkLogoOnTransparent,
+  moveBlock,
+  removeBlock,
   sanitizeHtml,
+  siblingIndex,
   starterById,
 };

@@ -27,9 +27,21 @@ test("light opaque logo is not flagged as dark-on-transparent", () => {
   assert.equal(isDarkLogoOnTransparent({ width: 4, height: 4, data }), false);
 });
 
-test("deliverability warns for the sample dark logo brand kit", () => {
+test("sample brand kit does not warn about a dark transparent logo", () => {
   const doc = starterById("classic");
   const { html } = renderSignature({ document: doc, brand: SAMPLE_BRAND });
   const warnings = checkDeliverability(doc, html, SAMPLE_BRAND);
+  assert.equal(warnings.some((item) => item.code === "dark_logo_dark_mode"), false);
+});
+
+test("deliverability warns when a dark transparent logo is actually in use", () => {
+  const doc = starterById("classic");
+  const brand = {
+    ...SAMPLE_BRAND,
+    logoUrl: "https://northline.example/logo.png",
+    logoDarkOnTransparent: true,
+  };
+  const { html } = renderSignature({ document: doc, brand });
+  const warnings = checkDeliverability(doc, html, brand);
   assert.ok(warnings.some((item) => item.code === "dark_logo_dark_mode"));
 });

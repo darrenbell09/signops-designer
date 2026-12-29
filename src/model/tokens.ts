@@ -85,9 +85,9 @@ export const SAMPLE_BRAND: BrandKit = {
   ink: "#11181C",
   muted: "#4B5B60",
   fontStack: "Arial, Helvetica, sans-serif",
-  logoUrl: "",
+  logoUrl: "./assets/logo.svg",
   bannerUrl: "",
   websiteUrl: "https://northline.example",
   disclaimer: "This message is intended only for the named recipient.",
-  logoDarkOnTransparent: true,
+  logoDarkOnTransparent: false,
 };

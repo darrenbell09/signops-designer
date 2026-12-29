@@ -50,7 +50,7 @@ The ESM build is `dist/signops-designer.mjs`.
 
 ## Content security policy
 
-Ship the files from your own origin. Use `script-src 'self'` and `font-src 'self'`. Do not load scripts or fonts from a CDN. Signature HTML uses inline styles, so `style-src` must allow those styles when you preview rendered signatures. Allow `img-src https:` if signatures load remote HTTPS images.
+Ship the files from your own origin. Use `script-src 'self'` and `font-src 'self'`. Do not load scripts or fonts from a CDN. Signature HTML uses inline styles, so `style-src` must allow those styles when you preview rendered signatures. Allow `img-src 'self' https:` if signatures load the sample logo or remote HTTPS images.
 
 ## Tests
 

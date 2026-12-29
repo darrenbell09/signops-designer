@@ -71,11 +71,14 @@ export function checkDeliverability(
       message: "Images are present and the reply layout is empty. Add a compact reply signature.",
     });
   }
-  if (brand.logoDarkOnTransparent) {
-    const logo = trees.find((block) => block.type === "logo") ?? null;
+  let logoId: string | null = null;
+  walk(trees, (block) => {
+    if (!logoId && block.type === "logo") logoId = block.id;
+  });
+  if (brand.logoDarkOnTransparent && brand.logoUrl && logoId) {
     warnings.push({
       code: "dark_logo_dark_mode",
-      blockId: logo?.id ?? null,
+      blockId: logoId,
       message:
         "The logo is dark on a transparent background and may disappear in dark mode. Add a light outline or place it on a solid light background.",
     });

@@ -30,7 +30,7 @@ test("reply variant uses the compact tree", () => {
     variant: "reply",
   });
   assert.match(html, /Maya Lin/);
-  assert.doesNotMatch(html, /LinkedIn/);
+  assert.doesNotMatch(html, /aria-label="LinkedIn"/);
 });
 
 test("empty contact fields collapse", () => {

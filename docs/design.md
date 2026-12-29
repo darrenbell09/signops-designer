@@ -37,15 +37,16 @@ Parse is the only entry for external JSON. Internal operations assume a valid do
 4. Sanitize with an allowlist of tags, attributes, and URL schemes.
 5. Emit a plain-text alternative from the same resolved tree.
 
-Images must be `https:` or empty. `javascript:`, `data:`, and event attributes never survive sanitize.
+Images must be `https:`, a same-origin relative path such as `./assets/logo.svg`, or empty. `javascript:`, `data:`, parent paths, and event attributes never survive sanitize.
 
 ## Editor
 
 `mountDesigner(root, options)` returns `{ load, save, renderHtml, destroy }`.
 
 - Toolbox tiles show an original icon and label. Drag or click adds a block.
-- Canvas rows show the rendered block, a reorder handle, and drop slots between blocks.
-- Canvas selection drives the inspector.
+- Canvas rows show the rendered block, a reorder handle, and drop slots between blocks. Blocks nested in Columns are selectable on the canvas and in the layer list.
+- Canvas selection drives the inspector. The selected block shows a compact icon toolbar for move, duplicate, and delete.
+- Logo blocks render the brand kit image when a safe URL is set, with a width control. Divider blocks draw a visible rule.
 - Dark-mode preview remaps the signature table, text, and logo plate. Sent HTML stays on the light render path.
 - Inline edit on text and legal blocks. The inspector token chips insert `{{field}}` values.
 - Undo/redo is a snapshot stack for the session.

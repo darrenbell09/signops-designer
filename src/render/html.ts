@@ -6,8 +6,9 @@ import type {
   RenderAppearance,
   RenderOptions,
   SignatureDocument,
+  SocialNetwork,
 } from "../model/types.ts";
-import { escapeHtml, safeUrl, sanitizeHtml } from "../sanitize/html.ts";
+import { escapeHtml, safeImageSrc, safeUrl, sanitizeHtml } from "../sanitize/html.ts";
 
 const DARK_SURFACE = "#1C2426";
 const DARK_INK = "#F3F6F6";
@@ -89,6 +90,37 @@ function initialsOf(name: string): string {
   return `${first}${second}`.toUpperCase() || "?";
 }
 
+function socialTarget(network: SocialNetwork, person: Person, brand: BrandKit): { href: string; label: string; mark: string } {
+  switch (network) {
+    case "linkedin":
+      return { href: person.linkedin_url, label: "LinkedIn", mark: "in" };
+    case "x":
+      return { href: person.x_url, label: "X", mark: "x" };
+    case "github":
+      return { href: person.github_url, label: "GitHub", mark: "gh" };
+    case "website":
+      return { href: person.website_url || brand.websiteUrl, label: "Web", mark: "w" };
+    default: {
+      const exhaustive: never = network;
+      return exhaustive;
+    }
+  }
+}
+
+function socialIcon(
+  network: SocialNetwork,
+  person: Person,
+  brand: BrandKit,
+  appearance: RenderAppearance,
+): string {
+  const target = socialTarget(network, person, brand);
+  const url = safeUrl(target.href);
+  if (!url) return "";
+  const fill = appearance === "dark" ? "#5EEAD4" : safeHex(brand.primary, "#0F766E");
+  const ink = appearance === "dark" ? "#11181C" : "#FFFFFF";
+  return `<td style="padding-right:6px"><a href="${escapeHtml(url)}" aria-label="${target.label}" style="text-decoration:none" target="_blank" rel="noopener noreferrer"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td align="center" valign="middle" width="22" height="22" style="background:${fill};color:${ink};font-family:${safeFontStack(brand.fontStack)};font-size:10px;font-weight:700;width:22px;height:22px">${target.mark}</td></tr></table></a></td>`;
+}
+
 function link(href: string, label: string, style: string): string {
   const url = safeUrl(href);
   const text = escapeHtml(label);
@@ -106,7 +138,7 @@ function renderBlock(block: Block, person: Person, brand: BrandKit, appearance: 
   const style = cellStyle(block, brand, appearance);
   switch (block.type) {
     case "logo": {
-      const src = safeUrl(brand.logoUrl);
+      const src = safeImageSrc(brand.logoUrl);
       const wordmark = `<span style="${style};font-weight:700;letter-spacing:0.02em">${escapeHtml(brand.company)}</span>`;
       const image = src
         ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(brand.company)}" width="${block.width}" style="display:block;border:0;width:${block.width}px;height:auto" />`
@@ -119,7 +151,7 @@ function renderBlock(block: Block, person: Person, brand: BrandKit, appearance: 
       return row(body, style);
     }
     case "photo": {
-      const src = safeUrl(person.photo_url);
+      const src = safeImageSrc(person.photo_url);
       if (src) {
         return row(
           `<img src="${escapeHtml(src)}" alt="${escapeHtml(person.display_name)}" width="${block.size}" height="${block.size}" style="display:block;border:0;width:${block.size}px;height:${block.size}px" />`,
@@ -154,23 +186,13 @@ function renderBlock(block: Block, person: Person, brand: BrandKit, appearance: 
     }
     case "social": {
       const items = block.networks
-        .map((network) => {
-          const href =
-            network === "linkedin"
-              ? person.linkedin_url
-              : network === "x"
-                ? person.x_url
-                : network === "github"
-                  ? person.github_url
-                  : person.website_url || brand.websiteUrl;
-          const url = safeUrl(href);
-          if (!url) return "";
-          const label = network === "linkedin" ? "LinkedIn" : network === "x" ? "X" : network === "github" ? "GitHub" : "Web";
-          return link(url, label, `${style};padding-right:10px`);
-        })
+        .map((network) => socialIcon(network, person, brand, appearance))
         .filter(Boolean);
       if (!items.length) return "";
-      return row(items.join(""), style);
+      return row(
+        `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>${items.join("")}</tr></table>`,
+        style,
+      );
     }
     case "banner": {
       const href = safeUrl(mergeText(block.href, person, brand));
@@ -191,7 +213,7 @@ function renderBlock(block: Block, person: Person, brand: BrandKit, appearance: 
     }
     case "divider":
       return row(
-        `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse"><tr><td style="border-top:2px solid ${colorOf(brand, block.style.color, appearance)};font-size:0;line-height:0">\u00a0</td></tr></table>`,
+        `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="320" style="border-collapse:collapse;width:320px"><tr><td style="border-top:2px solid ${colorOf(brand, block.style.color, appearance)};font-size:1px;line-height:1px;height:2px;width:320px">\u00a0</td></tr></table>`,
         style,
       );
     case "spacer":

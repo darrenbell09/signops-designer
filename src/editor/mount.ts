@@ -16,6 +16,7 @@ import {
   insertBlock,
   moveBlock,
   removeBlock,
+  siblingIndex,
   updateBlock,
   withTree,
 } from "../model/ops.ts";
@@ -173,15 +174,15 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     const bar = el("div", { class: "sod-bar" });
     const left = el("div", { class: "sod-tabs" });
     left.append(el("span", { class: "sod-badge" }, `Preview as ${person.display_name}`));
-    const modes: [PreviewMode, string][] = [
-      ["outlook-desktop", "Outlook desktop simulation"],
-      ["outlook-web", "Outlook web simulation"],
-      ["gmail", "Gmail simulation"],
-      ["mobile", "Mobile simulation"],
-      ["dark", "Dark mode simulation"],
+    const modes: [PreviewMode, string, string][] = [
+      ["outlook-desktop", "Outlook desktop", "Outlook desktop simulation"],
+      ["outlook-web", "Outlook web", "Outlook web simulation"],
+      ["gmail", "Gmail", "Gmail simulation"],
+      ["mobile", "Mobile", "Mobile simulation"],
+      ["dark", "Dark mode", "Dark mode simulation"],
     ];
-    for (const [id, label] of modes) {
-      const btn = el("button", { class: "sod-tab", type: "button" }, label);
+    for (const [id, label, full] of modes) {
+      const btn = el("button", { class: "sod-tab", type: "button", "aria-label": full }, label);
       btn.setAttribute("aria-pressed", preview === id ? "true" : "false");
       btn.addEventListener("click", () => {
         preview = id;
@@ -281,16 +282,23 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     pane.append(palette);
     pane.append(el("p", { class: "sod-label" }, "LAYERS"));
     if (!tree().length) pane.append(el("p", { class: "sod-note" }, "No blocks yet."));
-    for (const block of tree()) {
-      const layer = el("button", { class: "sod-layer", type: "button" });
-      layer.append(icon(block.type), el("span", {}, block.type));
-      layer.setAttribute("aria-selected", selectedId === block.id ? "true" : "false");
-      layer.addEventListener("click", () => {
-        selectedId = block.id;
-        render();
-      });
-      pane.append(layer);
-    }
+    const addLayers = (blocks: Block[], nested: boolean) => {
+      for (const block of blocks) {
+        const layer = el("button", { class: `sod-layer${nested ? " nested" : ""}`, type: "button" });
+        layer.append(icon(block.type), el("span", {}, block.type));
+        layer.setAttribute("aria-selected", selectedId === block.id ? "true" : "false");
+        layer.addEventListener("click", () => {
+          selectedId = block.id;
+          render();
+        });
+        pane.append(layer);
+        if (block.type === "columns") {
+          addLayers(block.columns[0], true);
+          addLayers(block.columns[1], true);
+        }
+      }
+    };
+    addLayers(tree(), false);
     return pane;
   }
 
@@ -383,9 +391,21 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       event.dataTransfer?.setData("text/plain", block.id);
     });
     const body = el("div", { class: "sod-block-body" });
-    body.innerHTML = renderBlocks([block], person, brand, appearance());
+    if (block.type === "columns") {
+      const cols = el("div", { class: "sod-columns" });
+      for (const column of block.columns) {
+        const col = el("div", { class: "sod-col" });
+        if (!column.length) col.append(el("div", { class: "sod-empty" }, "Empty column"));
+        for (const child of column) col.append(blockRow(child));
+        cols.append(col);
+      }
+      body.append(cols);
+    } else {
+      body.innerHTML = renderBlocks([block], person, brand, appearance());
+    }
     row.append(handle, body);
-    row.addEventListener("click", () => {
+    row.addEventListener("click", (event) => {
+      event.stopPropagation();
       selectedId = block.id;
       render();
     });
@@ -403,31 +423,33 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         setTree(updateBlock(tree(), block.id, { content: next }));
       });
     }
-    const mini = el("div", { class: "sod-mini" });
-    const up = el("button", { type: "button" }, "Up");
-    up.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const index = tree().findIndex((item) => item.id === block.id);
-      setTree(moveBlock(tree(), block.id, Math.max(0, index - 1)));
-    });
-    const down = el("button", { type: "button" }, "Down");
-    down.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const index = tree().findIndex((item) => item.id === block.id);
-      setTree(moveBlock(tree(), block.id, index + 2));
-    });
-    const dup = el("button", { type: "button" }, "Duplicate");
-    dup.addEventListener("click", (event) => {
-      event.stopPropagation();
-      setTree(duplicateBlock(tree(), block.id));
-    });
-    const del = el("button", { type: "button" }, "Delete");
-    del.addEventListener("click", (event) => {
-      event.stopPropagation();
-      selectedId = null;
-      setTree(removeBlock(tree(), block.id));
-    });
-    mini.append(up, down, dup, del);
+    const mini = el("div", { class: "sod-mini", role: "toolbar", "aria-label": `${block.type} actions` });
+    const action = (label: string, name: "up" | "down" | "copy" | "trash", run: () => void) => {
+      const btn = el("button", { type: "button", "aria-label": label, title: label });
+      btn.append(icon(name));
+      btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        run();
+      });
+      return btn;
+    };
+    mini.append(
+      action("Move up", "up", () => {
+        const index = siblingIndex(tree(), block.id);
+        setTree(moveBlock(tree(), block.id, Math.max(0, index - 1)));
+      }),
+      action("Move down", "down", () => {
+        const index = siblingIndex(tree(), block.id);
+        setTree(moveBlock(tree(), block.id, index + 2));
+      }),
+      action("Duplicate", "copy", () => {
+        setTree(duplicateBlock(tree(), block.id));
+      }),
+      action("Delete", "trash", () => {
+        selectedId = null;
+        setTree(removeBlock(tree(), block.id));
+      }),
+    );
     row.append(mini);
     return row;
   }
@@ -500,9 +522,17 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       const width = el("input", { type: "number", min: "40", max: "240" });
       width.value = String(selected.width);
       width.addEventListener("change", () => {
-        setTree(updateBlock(tree(), selected.id, { width: Number(width.value) }));
+        setTree(updateBlock(tree(), selected.id, { width: Math.min(240, Math.max(40, Number(width.value) || 52)) }));
       });
       pane.append(field("Width", width));
+    }
+    if (selected.type === "photo") {
+      const size = el("input", { type: "number", min: "32", max: "120" });
+      size.value = String(selected.size);
+      size.addEventListener("change", () => {
+        setTree(updateBlock(tree(), selected.id, { size: Math.min(120, Math.max(32, Number(size.value) || 64)) }));
+      });
+      pane.append(field("Size", size));
     }
     return pane;
   }
