@@ -1,34 +1,67 @@
-export const SCHEMA_VERSION = 1 as const;
+export const SCHEMA_VERSION = 2 as const;
+export const LEGACY_SCHEMA_VERSION = 1 as const;
 
 export type BrandColor = "primary" | "accent" | "ink" | "muted";
 export type BrandFont = "brand" | "arial" | "georgia";
 export type Align = "left" | "center" | "right";
+export type VAlign = "top" | "middle" | "bottom";
 export type ContactLayout = "inline" | "stack";
 export type SocialNetwork = "linkedin" | "x" | "website" | "github";
+export type ImageSource = "brand" | "person" | "custom";
+export type IconStyle = "solid" | "outline" | "text";
+export type BannerMode = "button" | "image";
+export type LineStyle = "solid" | "dashed" | "dotted";
+export type LabelStyle = "none" | "short" | "full";
+export type WidthPreset = "1" | "1:1" | "1:2" | "2:1" | "1:1:1" | "1:1:1:1";
 
 export type BlockStyle = {
   color: BrandColor;
   font: BrandFont;
   fontSize: number;
+  fontWeight: number;
+  lineHeight: number;
+  letterSpacing: number;
   align: Align;
   bold: boolean;
   paddingY: number;
+  link: string;
+};
+
+export type Visibility = {
+  hideOnReply: boolean;
+  hideOnMobile: boolean;
+};
+
+export type BoxSpacing = {
+  padding: number;
+  margin: number;
 };
 
 type BlockBase = {
   id: string;
   style: BlockStyle;
+  spacing: BoxSpacing;
+  visibility: Visibility;
 };
 
 export type LogoBlock = BlockBase & {
   type: "logo";
   width: number;
   href: string;
+  source: ImageSource;
+  src: string;
+  radius: number;
+  alt: string;
 };
 
 export type PhotoBlock = BlockBase & {
   type: "photo";
   size: number;
+  source: ImageSource;
+  src: string;
+  radius: number;
+  alt: string;
+  href: string;
 };
 
 export type TextBlock = BlockBase & {
@@ -41,18 +74,29 @@ export type ContactBlock = BlockBase & {
   fields: string[];
   separator: string;
   layout: ContactLayout;
+  icons: boolean;
+  labelStyle: LabelStyle;
 };
 
 export type SocialBlock = BlockBase & {
   type: "social";
   networks: SocialNetwork[];
+  iconStyle: IconStyle;
+  size: number;
+  color: BrandColor;
+  iconGap: number;
 };
 
 export type BannerBlock = BlockBase & {
   type: "banner";
+  mode: BannerMode;
   label: string;
   href: string;
   imageUrl: string;
+  background: BrandColor;
+  color: BrandColor;
+  padX: number;
+  padY: number;
 };
 
 export type LegalBlock = BlockBase & {
@@ -62,16 +106,14 @@ export type LegalBlock = BlockBase & {
 
 export type DividerBlock = BlockBase & {
   type: "divider";
+  lineStyle: LineStyle;
+  thickness: number;
+  widthPercent: number;
 };
 
 export type SpacerBlock = BlockBase & {
   type: "spacer";
   height: number;
-};
-
-export type ColumnsBlock = BlockBase & {
-  type: "columns";
-  columns: [Block[], Block[]];
 };
 
 export type Block =
@@ -83,18 +125,40 @@ export type Block =
   | BannerBlock
   | LegalBlock
   | DividerBlock
-  | SpacerBlock
-  | ColumnsBlock;
+  | SpacerBlock;
 
 export type BlockType = Block["type"];
+
+export type LayoutColumn = {
+  id: string;
+  width: number;
+  blocks: Block[];
+  spacing: BoxSpacing;
+  background: string;
+  borderWidth: number;
+  borderColor: string;
+  valign: VAlign;
+};
+
+export type LayoutRow = {
+  id: string;
+  columns: LayoutColumn[];
+  valign: VAlign;
+  gap: number;
+  spacing: BoxSpacing;
+  background: string;
+  borderWidth: number;
+  borderColor: string;
+  visibility: Visibility;
+};
 
 export type SignatureDocument = {
   schemaVersion: typeof SCHEMA_VERSION;
   id: string;
   name: string;
   brandKitId: string;
-  newMessage: Block[];
-  reply: Block[];
+  newMessage: LayoutRow[];
+  reply: LayoutRow[];
   updatedAt: string;
 };
 
@@ -147,6 +211,7 @@ export type RenderOptions = {
   brand: BrandKit;
   variant: RenderVariant;
   appearance?: RenderAppearance;
+  mobile?: boolean;
 };
 
 export type DeliverabilityWarning = {
@@ -154,3 +219,8 @@ export type DeliverabilityWarning = {
   blockId: string | null;
   message: string;
 };
+
+export type DropTarget =
+  | { kind: "row"; index: number }
+  | { kind: "stack"; columnId: string; index: number }
+  | { kind: "beside"; blockId: string; side: "left" | "right" };

@@ -38,6 +38,14 @@ export function installCommandMenu(getItems: () => CommandItem[]): { toggle: () 
     opener = null;
   };
 
+  const runItem = (item: CommandItem): void => {
+    close();
+    item.run();
+    if (document.activeElement === document.body || !document.activeElement) {
+      document.querySelector<HTMLElement>(".cmd-launch")?.focus();
+    }
+  };
+
   const markActive = (): void => {
     if (!listEl) return;
     const buttons = Array.from(listEl.querySelectorAll<HTMLElement>(".cmd-item"));
@@ -78,8 +86,7 @@ export function installCommandMenu(getItems: () => CommandItem[]): { toggle: () 
         markActive();
       });
       btn.addEventListener("click", () => {
-        close();
-        item.run();
+        runItem(item);
       });
       listEl?.append(btn);
     });
@@ -169,8 +176,7 @@ export function installCommandMenu(getItems: () => CommandItem[]): { toggle: () 
         event.preventDefault();
         const item = items[active];
         if (!item) return;
-        close();
-        item.run();
+        runItem(item);
       }
     },
     true,

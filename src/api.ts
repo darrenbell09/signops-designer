@@ -1,6 +1,18 @@
 import { checkDeliverability } from "./checks/deliverability.ts";
 import { isDarkLogoOnTransparent } from "./checks/darkLogo.ts";
-import { duplicateBlock, moveBlock, removeBlock, siblingIndex } from "./model/ops.ts";
+import {
+  addColumn,
+  duplicateBlock,
+  duplicateRow,
+  moveBlockBy,
+  moveRow,
+  placeBlock,
+  removeBlock,
+  removeRow,
+  setColumnWidths,
+  setRowPreset,
+  siblingIndex,
+} from "./model/ops.ts";
 import { cloneDocument, parseDocument, serializeDocument } from "./model/parse.ts";
 import { STARTERS, blankDocument, starterById } from "./model/starters.ts";
 import { SAMPLE_BRAND, SAMPLE_PERSON, fieldCatalog } from "./model/tokens.ts";
@@ -15,6 +27,7 @@ export type RenderRequest = {
   brand?: BrandKit;
   variant?: RenderVariant;
   appearance?: RenderAppearance;
+  mobile?: boolean;
 };
 
 export function loadDocument(input: unknown): SignatureDocument {
@@ -32,6 +45,7 @@ export function renderSignature(request: RenderRequest): { html: string; text: s
     brand: request.brand ?? SAMPLE_BRAND,
     variant: request.variant ?? "newMessage",
     appearance: request.appearance ?? "light",
+    mobile: request.mobile === true,
   };
   return {
     html: renderHtml(document, options),
@@ -47,11 +61,18 @@ export {
   checkDeliverability,
   cloneDocument,
   fieldCatalog,
+  addColumn,
   duplicateBlock,
+  duplicateRow,
   isDarkLogoOnTransparent,
-  moveBlock,
+  moveBlockBy,
+  moveRow,
+  placeBlock,
   removeBlock,
+  removeRow,
   sanitizeHtml,
+  setColumnWidths,
+  setRowPreset,
   siblingIndex,
   starterById,
 };

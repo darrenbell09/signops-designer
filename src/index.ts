@@ -19,6 +19,7 @@ export type {
   Block,
   BrandKit,
   DeliverabilityWarning,
+  LayoutRow,
   Person,
   SignatureDocument,
 } from "./model/types.ts";

@@ -1,11 +1,73 @@
+import { newId } from "./ids.ts";
+import { createColumn, createRow, rowFromBlocks } from "./layout.ts";
+import { createBlock } from "./ops.ts";
 import { defaultStyle } from "./style.ts";
-import { SCHEMA_VERSION, type Block, type SignatureDocument } from "./types.ts";
+import { SCHEMA_VERSION, type Block, type LayoutRow, type SignatureDocument } from "./types.ts";
 
-function block<T extends Block>(value: T): T {
-  return value;
+function text(id: string, content: string, style: Parameters<typeof defaultStyle>[0] = {}): Block {
+  const block = createBlock("text");
+  if (block.type !== "text") return block;
+  return { ...block, id, content, style: defaultStyle(style) };
 }
 
-function doc(id: string, name: string, newMessage: Block[], reply: Block[]): SignatureDocument {
+function contact(id: string, fields: string[], layout: "inline" | "stack" = "stack"): Block {
+  const block = createBlock("contact");
+  if (block.type !== "contact") return block;
+  return { ...block, id, fields, layout, style: defaultStyle({ fontSize: 12, color: "muted" }) };
+}
+
+function logo(id: string): Block {
+  const block = createBlock("logo");
+  if (block.type !== "logo") return block;
+  return { ...block, id, width: 52 };
+}
+
+function photo(id: string, size: number): Block {
+  const block = createBlock("photo");
+  if (block.type !== "photo") return block;
+  return { ...block, id, size };
+}
+
+function divider(id: string, color: "primary" | "accent" | "muted" = "primary"): Block {
+  const block = createBlock("divider");
+  if (block.type !== "divider") return block;
+  return { ...block, id, style: defaultStyle({ color, paddingY: 6 }) };
+}
+
+function social(id: string, networks: ("linkedin" | "x" | "website" | "github")[]): Block {
+  const block = createBlock("social");
+  if (block.type !== "social") return block;
+  return { ...block, id, networks };
+}
+
+function banner(id: string): Block {
+  const block = createBlock("banner");
+  if (block.type !== "banner") return block;
+  return { ...block, id, label: "See this quarter's briefing", href: "{{website_url}}" };
+}
+
+function legal(id: string, content: string): Block {
+  const block = createBlock("legal");
+  if (block.type !== "legal") return block;
+  return { ...block, id, content, style: defaultStyle({ color: "muted", fontSize: 11 }) };
+}
+
+function spacer(id: string): Block {
+  const block = createBlock("spacer");
+  if (block.type !== "spacer") return block;
+  return { ...block, id, height: 8 };
+}
+
+function stack(blocks: Block[]): LayoutRow {
+  const row = rowFromBlocks(blocks);
+  return { ...row, id: newId("row") };
+}
+
+function split(left: Block[], right: Block[], widths: [number, number] = [40, 60]): LayoutRow {
+  return createRow([createColumn(left, widths[0]), createColumn(right, widths[1])]);
+}
+
+function doc(id: string, name: string, newMessage: LayoutRow[], reply: LayoutRow[]): SignatureDocument {
   return {
     schemaVersion: SCHEMA_VERSION,
     id,
@@ -17,122 +79,46 @@ function doc(id: string, name: string, newMessage: Block[], reply: Block[]): Sig
   };
 }
 
-const replyCompact: Block[] = [
-  block({
-    id: "r_name",
-    type: "text",
-    style: defaultStyle({ bold: true, fontSize: 13, paddingY: 1 }),
-    content: "{{display_name}}",
-  }),
-  block({
-    id: "r_title",
-    type: "text",
-    style: defaultStyle({ color: "muted", fontSize: 12, paddingY: 1 }),
-    content: "{{job_title}} · {{company}}",
-  }),
-  block({
-    id: "r_contact",
-    type: "contact",
-    style: defaultStyle({ color: "muted", fontSize: 12, paddingY: 2 }),
-    fields: ["email", "phone"],
-    separator: " · ",
-    layout: "inline",
-  }),
+const replyCompact: LayoutRow[] = [
+  stack([
+    text("r_name", "{{display_name}}", { bold: true, fontSize: 13, paddingY: 1 }),
+    text("r_title", "{{job_title}} · {{company}}", { color: "muted", fontSize: 12, paddingY: 1 }),
+    contact("r_contact", ["email", "phone"], "inline"),
+  ]),
 ];
 
 export const STARTERS: { id: string; name: string; blurb: string; document: SignatureDocument }[] = [
   {
     id: "classic",
     name: "Classic details",
-    blurb: "Logo, initials, name, title, contact rows, social icons, and a banner.",
+    blurb: "Logo, photo beside identity, social icons, and a banner.",
     document: doc("starter-classic", "Classic details", [
-      block({ id: "c_logo", type: "logo", style: defaultStyle({ paddingY: 0 }), width: 52, href: "{{website_url}}" }),
-      block({
-        id: "c_cols",
-        type: "columns",
-        style: defaultStyle({ paddingY: 6 }),
-        columns: [
-          [block({ id: "c_photo", type: "photo", style: defaultStyle({ paddingY: 0 }), size: 68 })],
-          [
-            block({
-              id: "c_name",
-              type: "text",
-              style: defaultStyle({ bold: true, fontSize: 18, color: "primary", paddingY: 0 }),
-              content: "{{display_name}}",
-            }),
-            block({
-              id: "c_title",
-              type: "text",
-              style: defaultStyle({ color: "muted", fontSize: 13, paddingY: 2 }),
-              content: "{{job_title}} · {{department}}",
-            }),
-            block({
-              id: "c_contact",
-              type: "contact",
-              style: defaultStyle({ fontSize: 12, paddingY: 2 }),
-              fields: ["email", "phone", "mobile"],
-              separator: " · ",
-              layout: "stack",
-            }),
-          ],
+      stack([logo("c_logo")]),
+      split(
+        [photo("c_photo", 68)],
+        [
+          text("c_name", "{{display_name}}", { bold: true, fontSize: 18, color: "primary", paddingY: 0 }),
+          text("c_title", "{{job_title}} · {{department}}", { color: "muted", fontSize: 13, paddingY: 2 }),
+          contact("c_contact", ["email", "phone", "mobile"]),
         ],
-      }),
-      block({ id: "c_div", type: "divider", style: defaultStyle({ color: "primary", paddingY: 6 }) }),
-      block({
-        id: "c_social",
-        type: "social",
-        style: defaultStyle({ color: "primary", fontSize: 12, paddingY: 4 }),
-        networks: ["linkedin", "x", "website"],
-      }),
-      block({
-        id: "c_banner",
-        type: "banner",
-        style: defaultStyle({ paddingY: 6 }),
-        label: "See this quarter's briefing",
-        href: "{{website_url}}",
-        imageUrl: "",
-      }),
+      ),
+      stack([divider("c_div"), social("c_social", ["linkedin", "x", "website"]), banner("c_banner")]),
     ], replyCompact),
   },
   {
     id: "rail",
     name: "Photo and brand rail",
-    blurb: "Initials or photo on the left, identity and contact on the right.",
+    blurb: "Photo on the left, identity and contact on the right.",
     document: doc("starter-rail", "Photo and brand rail", [
-      block({
-        id: "rail_cols",
-        type: "columns",
-        style: defaultStyle({ paddingY: 0 }),
-        columns: [
-          [
-            block({ id: "rail_photo", type: "photo", style: defaultStyle({ paddingY: 0 }), size: 76 }),
-          ],
-          [
-            block({
-              id: "rail_name",
-              type: "text",
-              style: defaultStyle({ bold: true, fontSize: 17, color: "primary", paddingY: 0 }),
-              content: "{{display_name}}",
-            }),
-            block({
-              id: "rail_title",
-              type: "text",
-              style: defaultStyle({ color: "muted", fontSize: 12, paddingY: 2 }),
-              content: "{{job_title}} · {{office}}",
-            }),
-            block({
-              id: "rail_contact",
-              type: "contact",
-              style: defaultStyle({ fontSize: 12, paddingY: 2 }),
-              fields: ["email", "phone", "website_url"],
-              separator: " · ",
-              layout: "stack",
-            }),
-          ],
+      split(
+        [photo("rail_photo", 76)],
+        [
+          text("rail_name", "{{display_name}}", { bold: true, fontSize: 17, color: "primary" }),
+          text("rail_title", "{{job_title}} · {{office}}", { color: "muted", fontSize: 12 }),
+          contact("rail_contact", ["email", "phone", "website_url"]),
         ],
-      }),
-      block({ id: "rail_div", type: "divider", style: defaultStyle({ color: "accent", paddingY: 8 }) }),
-      block({ id: "rail_logo", type: "logo", style: defaultStyle({ paddingY: 2 }), width: 52, href: "{{website_url}}" }),
+      ),
+      stack([divider("rail_div", "accent"), logo("rail_logo")]),
     ], replyCompact),
   },
   {
@@ -146,145 +132,58 @@ export const STARTERS: { id: string; name: string; blurb: string; document: Sign
     name: "Minimal text",
     blurb: "No images. Readable when a client blocks pictures.",
     document: doc("starter-minimal", "Minimal text", [
-      block({
-        id: "m_name",
-        type: "text",
-        style: defaultStyle({ bold: true, fontSize: 16, paddingY: 1 }),
-        content: "{{display_name}}",
-      }),
-      block({
-        id: "m_title",
-        type: "text",
-        style: defaultStyle({ color: "muted", fontSize: 13, paddingY: 1 }),
-        content: "{{job_title}} · {{department}}",
-      }),
-      block({ id: "m_div", type: "divider", style: defaultStyle({ color: "muted", paddingY: 6 }) }),
-      block({
-        id: "m_contact",
-        type: "contact",
-        style: defaultStyle({ fontSize: 12, paddingY: 2 }),
-        fields: ["email", "phone", "website_url"],
-        separator: " · ",
-        layout: "stack",
-      }),
+      stack([
+        text("m_name", "{{display_name}}", { bold: true, fontSize: 16, paddingY: 1 }),
+        text("m_title", "{{job_title}} · {{department}}", { color: "muted", fontSize: 13, paddingY: 1 }),
+        divider("m_div", "muted"),
+        contact("m_contact", ["email", "phone", "website_url"]),
+      ]),
     ], replyCompact),
   },
   {
     id: "promo",
     name: "Social and banner",
-    blurb: "Identity, social links, and one call-to-action.",
+    blurb: "Identity, social links, and one call to action.",
     document: doc("starter-promo", "Social and banner", [
-      block({ id: "p_logo", type: "logo", style: defaultStyle({ paddingY: 0 }), width: 52, href: "{{website_url}}" }),
-      block({
-        id: "p_name",
-        type: "text",
-        style: defaultStyle({ bold: true, fontSize: 16, color: "primary", paddingY: 4 }),
-        content: "{{display_name}}",
-      }),
-      block({
-        id: "p_title",
-        type: "text",
-        style: defaultStyle({ color: "muted", fontSize: 12, paddingY: 1 }),
-        content: "{{job_title}} · {{company}}",
-      }),
-      block({
-        id: "p_contact",
-        type: "contact",
-        style: defaultStyle({ fontSize: 12, paddingY: 3 }),
-        fields: ["email", "phone"],
-        separator: " · ",
-        layout: "inline",
-      }),
-      block({
-        id: "p_social",
-        type: "social",
-        style: defaultStyle({ color: "primary", fontSize: 12, paddingY: 4 }),
-        networks: ["linkedin", "website"],
-      }),
-      block({ id: "p_space", type: "spacer", style: defaultStyle({ paddingY: 0 }), height: 8 }),
-      block({
-        id: "p_banner",
-        type: "banner",
-        style: defaultStyle({ paddingY: 2 }),
-        label: "See this quarter's briefing",
-        href: "{{website_url}}",
-        imageUrl: "",
-      }),
+      stack([
+        logo("p_logo"),
+        text("p_name", "{{display_name}}", { bold: true, fontSize: 16, color: "primary", paddingY: 4 }),
+        text("p_title", "{{job_title}} · {{company}}", { color: "muted", fontSize: 12, paddingY: 1 }),
+        contact("p_contact", ["email", "phone"], "inline"),
+        social("p_social", ["linkedin", "website"]),
+        spacer("p_space"),
+        banner("p_banner"),
+      ]),
     ], replyCompact),
   },
   {
     id: "legal",
     name: "Legal notice",
-    blurb: "Short identity block above a full-width confidentiality notice.",
+    blurb: "Short identity block above a confidentiality notice.",
     document: doc("starter-legal", "Legal notice", [
-      block({
-        id: "l_name",
-        type: "text",
-        style: defaultStyle({ bold: true, fontSize: 15, color: "primary", paddingY: 1 }),
-        content: "{{display_name}}",
-      }),
-      block({
-        id: "l_title",
-        type: "text",
-        style: defaultStyle({ color: "muted", fontSize: 12, paddingY: 1 }),
-        content: "{{job_title}} · {{company}}",
-      }),
-      block({
-        id: "l_contact",
-        type: "contact",
-        style: defaultStyle({ fontSize: 12, paddingY: 3 }),
-        fields: ["email", "phone"],
-        separator: " · ",
-        layout: "inline",
-      }),
-      block({ id: "l_div", type: "divider", style: defaultStyle({ color: "primary", paddingY: 8 }) }),
-      block({
-        id: "l_legal",
-        type: "legal",
-        style: defaultStyle({ color: "muted", fontSize: 11, paddingY: 2 }),
-        content: "{{brand_name}}: This message is confidential and intended only for the named recipient.",
-      }),
+      stack([
+        text("l_name", "{{display_name}}", { bold: true, fontSize: 15, color: "primary", paddingY: 1 }),
+        text("l_title", "{{job_title}} · {{company}}", { color: "muted", fontSize: 12, paddingY: 1 }),
+        contact("l_contact", ["email", "phone"], "inline"),
+        divider("l_div"),
+        legal("l_legal", "{{brand_name}}: This message is confidential and intended only for the named recipient."),
+      ]),
     ], replyCompact),
   },
   {
     id: "executive",
     name: "Executive offices",
-    blurb: "Title, office, and several contact lines for leadership mail.",
+    blurb: "Title, office, and several contact lines.",
     document: doc("starter-exec", "Executive offices", [
-      block({ id: "e_logo", type: "logo", style: defaultStyle({ paddingY: 0 }), width: 52, href: "{{website_url}}" }),
-      block({
-        id: "e_name",
-        type: "text",
-        style: defaultStyle({ bold: true, fontSize: 18, color: "primary", paddingY: 6 }),
-        content: "{{display_name}}",
-      }),
-      block({
-        id: "e_title",
-        type: "text",
-        style: defaultStyle({ fontSize: 13, paddingY: 1 }),
-        content: "{{job_title}}",
-      }),
-      block({
-        id: "e_office",
-        type: "text",
-        style: defaultStyle({ color: "muted", fontSize: 12, paddingY: 1 }),
-        content: "{{office}} · {{company}}",
-      }),
-      block({ id: "e_div", type: "divider", style: defaultStyle({ color: "accent", paddingY: 8 }) }),
-      block({
-        id: "e_contact",
-        type: "contact",
-        style: defaultStyle({ fontSize: 12, paddingY: 2 }),
-        fields: ["phone", "mobile", "email", "website_url"],
-        separator: " · ",
-        layout: "stack",
-      }),
-      block({
-        id: "e_social",
-        type: "social",
-        style: defaultStyle({ color: "primary", fontSize: 12, paddingY: 6 }),
-        networks: ["linkedin"],
-      }),
+      stack([
+        logo("e_logo"),
+        text("e_name", "{{display_name}}", { bold: true, fontSize: 18, color: "primary", paddingY: 6 }),
+        text("e_title", "{{job_title}}", { fontSize: 13, paddingY: 1 }),
+        text("e_office", "{{office}} · {{company}}", { color: "muted", fontSize: 12, paddingY: 1 }),
+        divider("e_div", "accent"),
+        contact("e_contact", ["phone", "mobile", "email", "website_url"]),
+        social("e_social", ["linkedin"]),
+      ]),
     ], replyCompact),
   },
 ];

@@ -1,17 +1,8 @@
+import { walkBlocks } from "../model/layout.ts";
 import { unknownTokens } from "../model/tokens.ts";
-import type { Block, BrandKit, DeliverabilityWarning, SignatureDocument } from "../model/types.ts";
+import type { BrandKit, DeliverabilityWarning, SignatureDocument } from "../model/types.ts";
 
 const SHORTENERS = ["bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly"];
-
-function walk(blocks: Block[], visit: (block: Block) => void): void {
-  for (const block of blocks) {
-    visit(block);
-    if (block.type === "columns") {
-      walk(block.columns[0], visit);
-      walk(block.columns[1], visit);
-    }
-  }
-}
 
 export function checkDeliverability(
   doc: SignatureDocument,
@@ -45,7 +36,7 @@ export function checkDeliverability(
   }
   const trees = [...doc.newMessage, ...doc.reply];
   let hasImage = false;
-  walk(trees, (block) => {
+  walkBlocks(trees, (block) => {
     if (block.type === "logo" || block.type === "photo" || block.type === "banner") hasImage = true;
     if (block.type === "text" || block.type === "legal") {
       for (const key of unknownTokens(block.content)) {
@@ -72,7 +63,7 @@ export function checkDeliverability(
     });
   }
   let logoId: string | null = null;
-  walk(trees, (block) => {
+  walkBlocks(trees, (block) => {
     if (!logoId && block.type === "logo") logoId = block.id;
   });
   if (brand.logoDarkOnTransparent && brand.logoUrl && logoId) {

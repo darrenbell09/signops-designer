@@ -1,6 +1,6 @@
 import type { BlockType } from "../model/types.ts";
 
-export type IconName = BlockType | "grip" | "up" | "down" | "copy" | "trash" | "undo" | "redo" | "history";
+export type IconName = BlockType | "columns" | "grip" | "up" | "down" | "copy" | "trash" | "undo" | "redo" | "history";
 
 const PATHS: Record<IconName, string[]> = {
   logo: ["M4 6h16v12H4V6zm2 2v8h12V8H6z", "M8 10h8v1.5H8V10zm0 3h5v1.5H8V13z"],

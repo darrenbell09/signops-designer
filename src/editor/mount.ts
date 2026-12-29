@@ -1,40 +1,38 @@
 import { checkDeliverability } from "../checks/deliverability.ts";
-import {
-  createHistory,
-  pushHistory,
-  redo,
-  snapshotVersion,
-  undo,
-  type HistoryState,
-  type VersionRecord,
-} from "../model/history.ts";
+import { createHistory, pushHistory, redo, snapshotVersion, undo, type HistoryState, type VersionRecord } from "../model/history.ts";
+import { findBlock, findColumn, findRow, firstBlockId } from "../model/layout.ts";
 import {
   activeTree,
+  addColumn,
+  appendBlock,
   createBlock,
   duplicateBlock,
-  findBlock,
-  insertBlock,
+  duplicateRow,
   moveBlock,
+  moveBlockBy,
+  moveRow,
+  placeBlock,
   removeBlock,
-  siblingIndex,
+  removeRow,
+  setColumnWidths,
+  setRowPreset,
+  shiftBlockColumn,
   updateBlock,
+  updateColumn,
+  updateRow,
   withTree,
 } from "../model/ops.ts";
 import { cloneDocument, parseDocument, serializeDocument } from "../model/parse.ts";
-import { STARTERS, blankDocument } from "../model/starters.ts";
-import { FIELD_TOKENS, SAMPLE_BRAND, SAMPLE_PERSON } from "../model/tokens.ts";
-import type {
-  Block,
-  BlockType,
-  BrandKit,
-  Person,
-  RenderAppearance,
-  RenderVariant,
-  SignatureDocument,
-} from "../model/types.ts";
-import { renderBlocks, renderHtml } from "../render/html.ts";
+import { LAYOUT_PRESETS } from "../model/presets.ts";
+import { STARTERS } from "../model/starters.ts";
+import { SAMPLE_BRAND, SAMPLE_PERSON } from "../model/tokens.ts";
+import type { Block, BlockType, BrandKit, DropTarget, LayoutRow, Person, RenderVariant, SignatureDocument, WidthPreset } from "../model/types.ts";
+import { renderHtml, renderRows } from "../render/html.ts";
+import { renderCanvas } from "./canvas.ts";
+import { el, isTypingTarget } from "./dom.ts";
 import { fitCanvas, fitFrame } from "./fitPreview.ts";
 import { icon } from "./icons.ts";
+import { renderInspector } from "./inspector.ts";
 
 export type PreviewMode = "outlook-desktop" | "outlook-web" | "gmail" | "mobile" | "dark";
 export type MobilePane = "blocks" | "canvas" | "style";
@@ -48,42 +46,6 @@ export type DesignerOptions = {
   onClose?: () => void;
 };
 
-const sodInk = new Map<string, { left: number; width: number }>();
-
-function fitEditorPreviews(root: HTMLElement): void {
-  for (const frame of Array.from(root.querySelectorAll<HTMLElement>(".sod-thumb"))) fitFrame(frame);
-  const drop = root.querySelector<HTMLElement>(".sod-drop");
-  if (drop) fitCanvas(drop);
-}
-
-function placeTabInk(root: HTMLElement): void {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  root.querySelectorAll<HTMLElement>(".sod-tab-track").forEach((track, index) => {
-    const active = track.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!active) return;
-    let ink = track.querySelector<HTMLElement>(".sod-tab-ink");
-    if (!ink) {
-      ink = document.createElement("span");
-      ink.className = "sod-tab-ink";
-      ink.setAttribute("aria-hidden", "true");
-      track.prepend(ink);
-    }
-    const key = `${index}`;
-    const prev = sodInk.get(key);
-    const next = { left: active.offsetLeft, width: active.offsetWidth };
-    if (!reduce && prev && prev.width) {
-      ink.style.transition = "none";
-      ink.style.transform = `translateX(${prev.left}px)`;
-      ink.style.width = `${prev.width}px`;
-      void ink.offsetWidth;
-      ink.style.transition = "";
-    }
-    ink.style.transform = `translateX(${next.left}px)`;
-    ink.style.width = `${next.width}px`;
-    sodInk.set(key, next);
-  });
-}
-
 export type DesignerHandle = {
   load: (input: unknown) => void;
   save: () => string;
@@ -95,38 +57,62 @@ const PALETTE: { type: BlockType; label: string }[] = [
   { type: "logo", label: "Logo" },
   { type: "photo", label: "Photo" },
   { type: "text", label: "Text" },
-  { type: "contact", label: "Contact rows" },
-  { type: "social", label: "Social icons" },
-  { type: "banner", label: "Banner / CTA" },
-  { type: "legal", label: "Legal text" },
+  { type: "contact", label: "Contact" },
+  { type: "social", label: "Social" },
+  { type: "banner", label: "Banner" },
+  { type: "legal", label: "Legal" },
   { type: "divider", label: "Divider" },
   { type: "spacer", label: "Spacer" },
-  { type: "columns", label: "Columns" },
 ];
 
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string> = {},
-  text = "",
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-  if (text) node.textContent = text;
-  return node;
+const sodInk = new Map<string, { left: number; width: number }>();
+
+function fitEditorPreviews(root: HTMLElement): void {
+  for (const frame of Array.from(root.querySelectorAll<HTMLElement>(".sod-thumb"))) fitFrame(frame);
+  const drop = root.querySelector<HTMLElement>(".sod-drop");
+  if (drop) fitCanvas(drop);
 }
 
-function isTypingTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && Boolean(target.closest("input, textarea, select"));
+function placeTabInk(root: HTMLElement): void {
+  root.querySelectorAll<HTMLElement>(".sod-tab-track").forEach((track, index) => {
+    const active = track.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!active) return;
+    let ink = track.querySelector<HTMLElement>(".sod-tab-ink");
+    if (!ink) {
+      ink = el("span", { class: "sod-tab-ink", "aria-hidden": "true" });
+      track.prepend(ink);
+    }
+    const prev = sodInk.get(String(index));
+    const next = { left: active.offsetLeft, width: active.offsetWidth };
+    if (prev && prev.width) {
+      ink.style.transition = "none";
+      ink.style.transform = `translateX(${prev.left}px)`;
+      ink.style.width = `${prev.width}px`;
+      void ink.offsetWidth;
+      ink.style.transition = "";
+    }
+    ink.style.transform = `translateX(${next.left}px)`;
+    ink.style.width = `${next.width}px`;
+    sodInk.set(String(index), next);
+  });
 }
 
 export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}): DesignerHandle {
   const person = options.person ?? SAMPLE_PERSON;
   const brand = options.brand ?? SAMPLE_BRAND;
-  let history: HistoryState = createHistory(
-    options.document ? parseDocument(options.document) : blankDocument(),
-  );
+  let history: HistoryState = createHistory(options.document ? parseDocument(options.document) : parseDocument({
+    schemaVersion: 2,
+    id: "blank",
+    name: "Untitled signature",
+    brandKitId: "northline",
+    newMessage: [],
+    reply: [],
+    updatedAt: new Date().toISOString(),
+  }));
   let versions: VersionRecord[] = [snapshotVersion(history.present, "Opened")];
-  let selectedId: string | null = history.present.newMessage[0]?.id ?? null;
+  let selectedId: string | null = firstBlockId(history.present.newMessage);
+  let selectedRowId: string | null = null;
+  let selectedColumnId: string | null = null;
   let variant: RenderVariant = "newMessage";
   let preview: PreviewMode = "outlook-desktop";
   let mobilePane: MobilePane = "canvas";
@@ -137,18 +123,12 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   const wrap = el("div", { class: "sod-root" });
   root.replaceChildren(wrap);
 
-  const appearance = (): RenderAppearance => (preview === "dark" ? "dark" : "light");
-
+  const tree = () => activeTree(history.present, variant);
   const commit = (next: SignatureDocument) => {
     history = pushHistory(history, next);
     render();
   };
-
-  const tree = () => activeTree(history.present, variant);
-
-  const setTree = (next: Block[]) => {
-    commit(withTree(history.present, variant, next));
-  };
+  const setTree = (next: LayoutRow[]) => commit(withTree(history.present, variant, next));
 
   function render(): void {
     wrap.replaceChildren();
@@ -170,6 +150,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     wrap.append(grid);
     placeTabInk(wrap);
     fitEditorPreviews(wrap);
+    const inline = wrap.querySelector<HTMLElement>(".sod-inline");
+    if (inline) inline.focus();
+    else if (selectedId) wrap.querySelector<HTMLElement>(`[data-block="${selectedId}"]`)?.focus();
   }
 
   function topBar(): HTMLElement {
@@ -190,14 +173,13 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       history = redo(history);
       render();
     });
-    const histBtn = el("button", { class: "sod-icon-btn", type: "button", "aria-label": "History", "data-hint": "History" });
-    histBtn.append(icon("history"));
-    histBtn.addEventListener("click", () => {
-      showHistory = !showHistory;
-      showGallery = false;
+    const layouts = el("button", { class: "sod-btn", type: "button" }, "Layouts");
+    layouts.addEventListener("click", () => {
+      showGallery = true;
+      showHistory = false;
       render();
     });
-    const checksBtn = el("button", { class: "sod-btn", type: "button", "aria-label": "Deliverability", "data-hint": "Deliverability" }, "Deliverability");
+    const checksBtn = el("button", { class: "sod-btn", type: "button" }, "Checks");
     checksBtn.addEventListener("click", () => {
       showChecks = !showChecks;
       mobilePane = "style";
@@ -208,9 +190,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       versions = [snapshotVersion(history.present, "Saved"), ...versions];
       options.onSave?.(serializeDocument(history.present));
     });
-    const closeBtn = el("button", { class: "sod-btn", type: "button", "aria-label": "Close" }, "Close");
+    const closeBtn = el("button", { class: "sod-btn", type: "button" }, "Close");
     closeBtn.addEventListener("click", () => options.onClose?.());
-    actions.append(undoBtn, redoBtn, histBtn, checksBtn, saveBtn, closeBtn);
+    actions.append(undoBtn, redoBtn, layouts, checksBtn, saveBtn, closeBtn);
     bar.append(title, actions);
     return bar;
   }
@@ -218,16 +200,16 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   function previewBar(): HTMLElement {
     const bar = el("div", { class: "sod-bar" });
     const left = el("div", { class: "sod-tabs sod-tab-track" });
-    left.append(el("span", { class: "sod-badge" }, `Preview as ${person.display_name}`));
-    const modes: [PreviewMode, string, string][] = [
-      ["outlook-desktop", "Outlook desktop", "Outlook desktop simulation"],
-      ["outlook-web", "Outlook web", "Outlook web simulation"],
-      ["gmail", "Gmail", "Gmail simulation"],
-      ["mobile", "Mobile", "Mobile simulation"],
-      ["dark", "Dark mode", "Dark mode simulation"],
+    left.append(el("span", { class: "sod-badge" }, person.display_name));
+    const modes: [PreviewMode, string][] = [
+      ["outlook-desktop", "Outlook"],
+      ["outlook-web", "Web"],
+      ["gmail", "Gmail"],
+      ["mobile", "Mobile"],
+      ["dark", "Dark"],
     ];
-    for (const [id, label, full] of modes) {
-      const btn = el("button", { class: "sod-tab", type: "button", "aria-label": full }, label);
+    for (const [id, label] of modes) {
+      const btn = el("button", { class: "sod-tab", type: "button" }, label);
       btn.setAttribute("aria-pressed", preview === id ? "true" : "false");
       btn.addEventListener("click", () => {
         preview = id;
@@ -236,14 +218,12 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       left.append(btn);
     }
     const right = el("div", { class: "sod-tabs sod-tab-track" });
-    for (const [id, label] of [
-      ["newMessage", "New message"],
-      ["reply", "Reply / Forward"],
-    ] as const) {
+    for (const [id, label] of [["newMessage", "New"], ["reply", "Reply"]] as const) {
       const btn = el("button", { class: "sod-tab", type: "button" }, label);
       btn.setAttribute("aria-pressed", variant === id ? "true" : "false");
       btn.addEventListener("click", () => {
         variant = id;
+        selectedId = firstBlockId(activeTree(history.present, id));
         render();
       });
       right.append(btn);
@@ -253,12 +233,8 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   }
 
   function mobileTabs(): HTMLElement {
-    const bar = el("div", { class: "sod-mobile-tabs sod-tab-track", role: "tablist" });
-    for (const [id, label] of [
-      ["blocks", "Blocks"],
-      ["canvas", "Canvas"],
-      ["style", "Style"],
-    ] as const) {
+    const bar = el("div", { class: "sod-mobile-tabs sod-tab-track" });
+    for (const [id, label] of [["blocks", "Blocks"], ["canvas", "Canvas"], ["style", "Style"]] as const) {
       const btn = el("button", { class: "sod-tab", type: "button" }, label);
       btn.setAttribute("aria-pressed", mobilePane === id ? "true" : "false");
       btn.addEventListener("click", () => {
@@ -272,38 +248,39 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
 
   function gallery(): HTMLElement {
     const box = el("div");
-    const intro = el("p", { class: "sod-note" }, "Choose an original starter layout. Previews use the current brand kit.");
-    intro.style.padding = "14px 16px 0";
-    box.append(intro);
+    box.append(el("p", { class: "sod-note sod-gallery-note" }, "Start from a layout or a finished starter. Previews use the current brand kit."));
     const grid = el("div", { class: "sod-gallery" });
+    for (const preset of LAYOUT_PRESETS) {
+      grid.append(galleryCard(preset.name, preset.blurb, preset.rows(), () => {
+        const next = cloneDocument(history.present);
+        const rows = preset.rows();
+        selectedId = firstBlockId(rows);
+        showGallery = false;
+        commit(withTree(next, variant, rows));
+      }));
+    }
     for (const starter of STARTERS) {
-      const card = el("article", { class: "sod-card" });
-      const thumb = el("div", { class: "sod-thumb" });
-      thumb.innerHTML = renderHtml(starter.document, { person, brand, variant: "newMessage" });
-      card.append(el("h3", {}, starter.name), el("p", { class: "sod-note" }, starter.blurb), thumb);
-      const use = el("button", { class: "sod-btn primary", type: "button" }, "Use layout");
-      use.addEventListener("click", () => {
+      const rows = variant === "reply" ? starter.document.reply : starter.document.newMessage;
+      grid.append(galleryCard(starter.name, starter.blurb, rows, () => {
         history = createHistory({ ...cloneDocument(starter.document), name: starter.name });
-        selectedId = history.present.newMessage[0]?.id ?? null;
+        selectedId = firstBlockId(history.present.newMessage);
         showGallery = false;
         render();
-      });
-      card.append(use);
-      grid.append(card);
+      }));
     }
-    const blank = el("article", { class: "sod-card" });
-    blank.append(el("h3", {}, "Start blank"), el("p", { class: "sod-note" }, "Empty canvas with a compact reply layout."));
-    const start = el("button", { class: "sod-btn", type: "button" }, "Start blank");
-    start.addEventListener("click", () => {
-      history = createHistory(blankDocument(history.present.name));
-      selectedId = null;
-      showGallery = false;
-      render();
-    });
-    blank.append(start);
-    grid.append(blank);
     box.append(grid);
     return box;
+  }
+
+  function galleryCard(name: string, blurb: string, rows: LayoutRow[], use: () => void): HTMLElement {
+    const card = el("article", { class: "sod-card" });
+    const thumb = el("div", { class: "sod-thumb" });
+    thumb.innerHTML = renderRows(rows, { person, brand, variant: "newMessage" });
+    card.append(el("h3", {}, name), el("p", { class: "sod-note" }, blurb), thumb);
+    const button = el("button", { class: "sod-btn primary", type: "button" }, "Use layout");
+    button.addEventListener("click", use);
+    card.append(button);
+    return card;
   }
 
   function toolbox(): HTMLElement {
@@ -311,339 +288,146 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     pane.append(el("p", { class: "sod-label" }, "BLOCKS"));
     const palette = el("div", { class: "sod-palette" });
     for (const item of PALETTE) {
-      const btn = el("button", { class: "sod-tool", type: "button", draggable: "true", "aria-label": `Add ${item.label}` });
-      const grip = icon("grip", 14);
-      grip.classList.add("sod-drag");
-      btn.append(grip, icon(item.type, 22), el("span", {}, item.label));
-      btn.addEventListener("click", () => {
+      const tile = el("button", { class: "sod-tool", type: "button", draggable: "true" });
+      tile.append(icon(item.type), el("span", {}, item.label));
+      tile.addEventListener("dragstart", (event) => {
+        event.dataTransfer?.setData("text/plain", `palette:${item.type}`);
+      });
+      tile.addEventListener("click", () => {
         const block = createBlock(item.type);
+        setTree(appendBlock(tree(), block));
         selectedId = block.id;
-        mobilePane = "canvas";
-        setTree(insertBlock(tree(), block));
       });
-      btn.addEventListener("dragstart", (event) => {
-        event.dataTransfer?.setData("text/plain", item.type);
-      });
-      palette.append(btn);
+      palette.append(tile);
     }
     pane.append(palette);
-    pane.append(el("p", { class: "sod-label" }, "LAYERS"));
-    if (!tree().length) pane.append(el("p", { class: "sod-note" }, "No blocks yet."));
-    const addLayers = (blocks: Block[], nested: boolean) => {
-      for (const block of blocks) {
-        const layer = el("button", { class: `sod-layer${nested ? " nested" : ""}`, type: "button" });
-        layer.append(icon(block.type), el("span", {}, block.type));
-        layer.setAttribute("aria-selected", selectedId === block.id ? "true" : "false");
-        layer.addEventListener("click", () => {
-          selectedId = block.id;
-          render();
-        });
-        pane.append(layer);
-        if (block.type === "columns") {
-          addLayers(block.columns[0], true);
-          addLayers(block.columns[1], true);
-        }
-      }
-    };
-    addLayers(tree(), false);
+    pane.append(el("p", { class: "sod-label" }, "ROWS"));
+    tree().forEach((row, index) => {
+      const btn = el("button", { class: "sod-layer", type: "button" }, `Row ${index + 1} · ${row.columns.length} col`);
+      btn.setAttribute("aria-selected", selectedRowId === row.id ? "true" : "false");
+      btn.addEventListener("click", () => {
+        selectedRowId = row.id;
+        selectedId = null;
+        selectedColumnId = null;
+        render();
+      });
+      pane.append(btn);
+    });
     return pane;
   }
 
   function canvas(): HTMLElement {
-    const pane = el("div", { class: `sod-canvas${preview === "dark" ? " dark-stage" : ""}` });
-    const sim = preview === "outlook-desktop"
-      ? "Outlook desktop simulation. Tables and fixed widths only."
-      : preview === "dark"
-        ? "Dark mode simulation. Table, text, and logo plate are remapped. This is not a real client."
-        : `${preview.replace("-", " ")} simulation.`;
-    pane.append(el("p", { class: "sod-note" }, sim));
-    const stage = el("div", { class: "sod-stage" });
-    const mail = el("div", { class: `sod-mail${preview === "mobile" ? " mobile" : ""}${preview === "dark" ? " dark" : ""}` });
-    const chrome = el("div", { class: "sod-mail-bar" });
-    chrome.append(el("span", { class: "sod-mail-dot" }), el("span", { class: "sod-mail-dot" }), el("span", { class: "sod-mail-dot" }), el("span", { class: "sod-mail-title" }, "Message"));
-    const body = el("div", { class: "sod-mail-body" });
-    body.append(el("div", { class: "sod-note" }, "To: partner@external.example · Subject: Q1 plan"));
-    const drop = el("div", { class: "sod-drop" });
-    drop.addEventListener("dragover", (event) => {
-      event.preventDefault();
-      drop.classList.add("over");
-    });
-    drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-    drop.addEventListener("drop", (event) => {
-      event.preventDefault();
-      drop.classList.remove("over");
-      applyDrop(tree().length, event);
-    });
-    if (!tree().length) {
-      drop.append(el("div", { class: "sod-empty" }, "Drop a block here, or choose one from the palette."));
-    }
-    drop.append(slot(0));
-    tree().forEach((block, index) => {
-      drop.append(blockRow(block));
-      drop.append(slot(index + 1));
-    });
-    body.append(drop);
-    mail.append(chrome, body);
-    stage.append(mail);
-    pane.append(stage);
-    const html = renderHtml(history.present, { person, brand, variant });
-    const warnings = checkDeliverability(history.present, html, brand);
-    if (warnings.length) {
-      pane.append(el("span", { class: "sod-badge warn" }, `${warnings.length} deliverability warnings`));
-    }
-    return pane;
+    return renderCanvas(
+      {
+        rows: tree(),
+        selectedId,
+        selectedRowId,
+        selectedColumnId,
+        person,
+        brand,
+        appearance: preview === "dark" ? "dark" : "light",
+        mobile: preview === "mobile",
+        reply: variant === "reply",
+      },
+      {
+        selectBlock: (id) => {
+          selectedId = id;
+          selectedRowId = null;
+          selectedColumnId = null;
+          render();
+        },
+        selectRow: (id) => {
+          selectedRowId = id;
+          selectedId = null;
+          selectedColumnId = null;
+          render();
+        },
+        selectColumn: (id) => {
+          selectedColumnId = id;
+          selectedId = null;
+          selectedRowId = null;
+          render();
+        },
+        editText: (id, content) => setTree(updateBlock(tree(), id, { content })),
+        drop: (payload, target) => applyDrop(payload, target),
+        moveBlock: (id, delta) => setTree(moveBlockBy(tree(), id, delta)),
+        shiftColumn: (id, delta) => setTree(shiftBlockColumn(tree(), id, delta)),
+        duplicate: (id) => setTree(duplicateBlock(tree(), id)),
+        remove: (id) => {
+          selectedId = null;
+          setTree(removeBlock(tree(), id));
+        },
+        resize: (rowId, widths) => setTree(setColumnWidths(tree(), rowId, widths)),
+        patchStyle: (id, patch) => {
+          const block = findBlock(tree(), id);
+          if (!block) return;
+          setTree(updateBlock(tree(), id, { style: { ...block.style, ...patch } }));
+        },
+      },
+    );
   }
 
-  function slot(index: number): HTMLElement {
-    const node = el("div", { class: "sod-slot", "data-index": String(index), "aria-hidden": "true" });
-    node.addEventListener("dragover", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      node.classList.add("active");
-    });
-    node.addEventListener("dragleave", () => node.classList.remove("active"));
-    node.addEventListener("drop", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      node.classList.remove("active");
-      applyDrop(index, event);
-    });
-    return node;
-  }
-
-  function applyDrop(index: number, event: DragEvent): void {
-    const moving = event.dataTransfer?.getData("text/block-id") ?? "";
-    const incoming = event.dataTransfer?.getData("text/plain") ?? "";
-    if (moving) {
-      setTree(moveBlock(tree(), moving, index));
+  function applyDrop(payload: string, target: DropTarget): void {
+    if (payload.startsWith("palette:")) {
+      const type = payload.slice("palette:".length) as BlockType;
+      if (!PALETTE.some((item) => item.type === type)) return;
+      const block = createBlock(type);
+      selectedId = block.id;
+      setTree(placeBlock(tree(), block, target));
       return;
     }
-    if (PALETTE.some((item) => item.type === incoming)) {
-      const created = createBlock(incoming as BlockType);
-      selectedId = created.id;
-      setTree(insertBlock(tree(), created, index));
+    if (payload.startsWith("block:")) {
+      const id = payload.slice("block:".length);
+      selectedId = id;
+      setTree(moveBlock(tree(), id, target));
+      return;
     }
-  }
-
-  function blockRow(block: Block): HTMLElement {
-    const row = el("div", {
-      class: `sod-block${selectedId === block.id ? " selected" : ""}`,
-      tabindex: "0",
-      role: "button",
-      "aria-pressed": selectedId === block.id ? "true" : "false",
-    });
-    const handle = el("button", {
-      class: "sod-handle",
-      type: "button",
-      draggable: "true",
-      "aria-label": `Reorder ${block.type}`,
-    });
-    handle.append(icon("grip"));
-    handle.addEventListener("dragstart", (event) => {
-      event.dataTransfer?.setData("text/block-id", block.id);
-      event.dataTransfer?.setData("text/plain", block.id);
-    });
-    const body = el("div", { class: "sod-block-body" });
-    if (block.type === "columns") {
-      const cols = el("div", { class: "sod-columns" });
-      for (const column of block.columns) {
-        const col = el("div", { class: "sod-col" });
-        if (!column.length) col.append(el("div", { class: "sod-empty" }, "Empty column"));
-        for (const child of column) col.append(blockRow(child));
-        cols.append(col);
-      }
-      body.append(cols);
-    } else {
-      body.innerHTML = renderBlocks([block], person, brand, appearance());
+    if (payload.startsWith("row:") && target.kind === "row") {
+      const id = payload.slice("row:".length);
+      const from = tree().findIndex((row) => row.id === id);
+      if (from < 0) return;
+      const to = from < target.index ? target.index - 1 : target.index;
+      selectedRowId = id;
+      setTree(moveRow(tree(), id, to));
     }
-    row.append(handle, body);
-    row.addEventListener("click", (event) => {
-      event.stopPropagation();
-      selectedId = block.id;
-      render();
-    });
-    row.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        selectedId = block.id;
-        render();
-      }
-    });
-    if (block.type === "text" || block.type === "legal") {
-      row.addEventListener("dblclick", () => {
-        const next = window.prompt("Edit text. Use {{field}} tokens.", block.content);
-        if (next === null) return;
-        setTree(updateBlock(tree(), block.id, { content: next }));
-      });
-    }
-    const mini = el("div", { class: "sod-mini", role: "toolbar", "aria-label": `${block.type} actions` });
-    const action = (label: string, name: "up" | "down" | "copy" | "trash", run: () => void, key?: string) => {
-      const btn = el("button", { type: "button", "aria-label": label, "data-hint": label });
-      if (key) btn.setAttribute("data-key", key);
-      btn.append(icon(name));
-      btn.addEventListener("click", (event) => {
-        event.stopPropagation();
-        run();
-      });
-      return btn;
-    };
-    mini.append(
-      action("Move up", "up", () => {
-        const index = siblingIndex(tree(), block.id);
-        setTree(moveBlock(tree(), block.id, Math.max(0, index - 1)));
-      }),
-      action("Move down", "down", () => {
-        const index = siblingIndex(tree(), block.id);
-        setTree(moveBlock(tree(), block.id, index + 2));
-      }),
-      action("Duplicate", "copy", () => {
-        setTree(duplicateBlock(tree(), block.id));
-      }),
-      action("Delete", "trash", () => {
-        selectedId = null;
-        setTree(removeBlock(tree(), block.id));
-      }, "Del"),
-    );
-    row.append(mini);
-    return row;
   }
 
   function inspector(): HTMLElement {
     const pane = el("div", { class: "sod-pane right" });
-    const html = renderHtml(history.present, { person, brand, variant });
-    const warnings = checkDeliverability(history.present, html, brand);
     if (showChecks) {
-      pane.append(el("p", { class: "sod-label" }, "DELIVERABILITY"));
+      const html = renderHtml(history.present, { person, brand, variant });
+      const warnings = checkDeliverability(history.present, html, brand);
+      pane.append(el("p", { class: "sod-label" }, "CHECKS"));
       if (!warnings.length) pane.append(el("p", { class: "sod-note" }, "No warnings."));
-      for (const warning of warnings) {
-        const box = el("div", { class: "sod-warn" });
-        box.append(el("div", {}, warning.message));
-        if (warning.blockId) {
-          box.addEventListener("click", () => {
-            selectedId = warning.blockId;
-            showChecks = false;
-            render();
-          });
-        }
-        pane.append(box);
-      }
+      for (const warning of warnings) pane.append(el("div", { class: "sod-warn" }, warning.message));
       return pane;
     }
     const selected = selectedId ? findBlock(tree(), selectedId) : null;
-    pane.append(el("p", { class: "sod-label" }, selected ? `INSPECTOR · ${selected.type.toUpperCase()}` : "INSPECTOR"));
-    if (!selected) {
-      pane.append(el("p", { class: "sod-note" }, "Select a block to edit brand styles and fields."));
-      return pane;
-    }
-    const styleSection = el("div", { class: "sod-section" });
-    styleSection.append(el("p", { class: "sod-label" }, "STYLE"));
-    const swatches = el("div", { class: "sod-swatches", role: "group", "aria-label": "Color" });
-    const swatchColor: Record<Block["style"]["color"], string> = {
-      primary: brand.primary,
-      accent: brand.accent,
-      ink: brand.ink,
-      muted: brand.muted,
-    };
-    for (const value of ["primary", "accent", "ink", "muted"] as const) {
-      const swatch = el("button", {
-        class: "sod-swatch",
-        type: "button",
-        "aria-label": value,
-        "aria-pressed": selected.style.color === value ? "true" : "false",
-      });
-      swatch.style.background = swatchColor[value];
-      swatch.addEventListener("click", () => {
-        setTree(updateBlock(tree(), selected.id, { style: { ...selected.style, color: value } }));
-      });
-      swatches.append(swatch);
-    }
-    styleSection.append(field("Color", swatches));
-    styleSection.append(field("Font", segment(["brand", "arial", "georgia"], selected.style.font, (value) => {
-      setTree(updateBlock(tree(), selected.id, { style: { ...selected.style, font: value } }));
-    })));
-    styleSection.append(field("Align", segment(["left", "center", "right"], selected.style.align, (value) => {
-      setTree(updateBlock(tree(), selected.id, { style: { ...selected.style, align: value } }));
-    })));
-    pane.append(styleSection);
-    const spaceSection = el("div", { class: "sod-section" });
-    spaceSection.append(el("p", { class: "sod-label" }, "SPACING"));
-    spaceSection.append(sliderField("Spacing", selected.style.paddingY, 0, 16, (value) => {
-      setTree(updateBlock(tree(), selected.id, { style: { ...selected.style, paddingY: value } }));
-    }));
-    if (selected.type === "logo") {
-      spaceSection.append(sliderField("Width", selected.width, 40, 240, (value) => {
-        setTree(updateBlock(tree(), selected.id, { width: value }));
-      }));
-    }
-    if (selected.type === "photo") {
-      spaceSection.append(sliderField("Size", selected.size, 32, 120, (value) => {
-        setTree(updateBlock(tree(), selected.id, { size: value }));
-      }));
-    }
-    pane.append(spaceSection);
-    if (selected.type === "text" || selected.type === "legal") {
-      const content = el("div", { class: "sod-section" });
-      content.append(el("p", { class: "sod-label" }, "CONTENT"));
-      const area = el("textarea");
-      area.value = selected.content;
-      area.rows = 4;
-      area.addEventListener("change", () => {
-        setTree(updateBlock(tree(), selected.id, { content: area.value }));
-      });
-      content.append(field("Text", area));
-      const tokens = el("div", { class: "sod-tokens" });
-      for (const token of FIELD_TOKENS) {
-        const chip = el("button", { class: "sod-token", type: "button" }, `{{${token.key}}}`);
-        chip.addEventListener("click", () => {
-          setTree(updateBlock(tree(), selected.id, { content: `${selected.content}{{${token.key}}}` }));
-        });
-        tokens.append(chip);
-      }
-      content.append(el("p", { class: "sod-label" }, "INSERT FIELD"), tokens);
-      pane.append(content);
-    }
+    const row = selectedRowId ? findRow(tree(), selectedRowId) : null;
+    const columnHit = selectedColumnId ? findColumn(tree(), selectedColumnId) : null;
+    renderInspector(pane, brand, selected, row ?? columnHit?.row ?? null, columnHit?.column ?? null, {
+      patchBlock: (id, patch) => setTree(updateBlock(tree(), id, patch)),
+      patchRow: (id, patch) => setTree(updateRow(tree(), id, patch)),
+      patchColumn: (id, patch) => setTree(updateColumn(tree(), id, patch)),
+      setPreset: (rowId, preset: WidthPreset) => setTree(setRowPreset(tree(), rowId, preset)),
+      addColumn: (rowId) => setTree(addColumn(tree(), rowId)),
+      moveRow: (rowId, delta) => {
+        const index = tree().findIndex((item) => item.id === rowId);
+        setTree(moveRow(tree(), rowId, Math.max(0, index + delta)));
+      },
+      duplicateRow: (rowId) => setTree(duplicateRow(tree(), rowId)),
+      removeRow: (rowId) => {
+        selectedRowId = null;
+        setTree(removeRow(tree(), rowId));
+      },
+    });
     return pane;
-  }
-
-  function segment<T extends string>(values: readonly T[], current: T, onPick: (value: T) => void): HTMLElement {
-    const group = el("div", { class: "sod-seg", role: "group" });
-    for (const value of values) {
-      const btn = el("button", { type: "button" }, value);
-      btn.setAttribute("aria-pressed", current === value ? "true" : "false");
-      btn.addEventListener("click", () => onPick(value));
-      group.append(btn);
-    }
-    return group;
-  }
-
-  function sliderField(label: string, value: number, min: number, max: number, onChange: (value: number) => void): HTMLElement {
-    const wrap = el("div", { class: "sod-slider" });
-    const input = el("input", { type: "range", min: String(min), max: String(max), value: String(value), "aria-label": label });
-    const readout = el("output", {}, String(value));
-    input.addEventListener("input", () => {
-      readout.textContent = input.value;
-    });
-    input.addEventListener("change", () => {
-      onChange(Number(input.value));
-      document.querySelector<HTMLInputElement>(`.sod-slider input[aria-label="${label}"]`)?.focus();
-    });
-    wrap.append(input, readout);
-    return field(label, wrap);
-  }
-
-  function field(label: string, control: HTMLElement): HTMLElement {
-    const wrapField = el("div", { class: "sod-field" });
-    wrapField.append(el("span", {}, label), control);
-    if (!control.getAttribute("aria-label") && (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement || control instanceof HTMLSelectElement)) {
-      control.setAttribute("aria-label", label);
-    }
-    return wrapField;
   }
 
   function historyView(): HTMLElement {
     const box = el("div", { class: "sod-history" });
     const list = el("div", { class: "sod-pane left" });
-    list.append(el("p", { class: "sod-label" }, "VERSION HISTORY"));
+    list.append(el("p", { class: "sod-label" }, "HISTORY"));
     for (const version of versions) {
       const btn = el("button", { class: "sod-layer", type: "button" }, `${version.label} · ${version.savedAt.slice(0, 16)}`);
       btn.addEventListener("click", () => {
@@ -654,8 +438,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       list.append(btn);
     }
     const detail = el("div", { class: "sod-canvas" });
-    detail.append(el("p", { class: "sod-note" }, "Restore loads a snapshot as the current draft. Save to keep it."));
-    const back = el("button", { class: "sod-btn", type: "button" }, "Back to editor");
+    const back = el("button", { class: "sod-btn", type: "button" }, "Back");
     back.addEventListener("click", () => {
       showHistory = false;
       render();
@@ -666,7 +449,13 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   }
 
   const onKey = (event: KeyboardEvent) => {
-    if (isTypingTarget(event.target)) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      versions = [snapshotVersion(history.present, "Saved"), ...versions];
+      options.onSave?.(serializeDocument(history.present));
+      return;
+    }
+    if (isTypingTarget(event.target) && !(event.ctrlKey || event.metaKey)) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && event.shiftKey) {
       event.preventDefault();
       history = redo(history);
@@ -679,41 +468,74 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       render();
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
-      event.preventDefault();
-      versions = [snapshotVersion(history.present, "Saved"), ...versions];
-      options.onSave?.(serializeDocument(history.present));
-      return;
-    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
       event.preventDefault();
       history = redo(history);
       render();
       return;
     }
-    if ((event.key === "Delete" || event.key === "Backspace") && selectedId) {
+    if (isTypingTarget(event.target)) return;
+    if (event.key === "Escape") {
+      selectedId = null;
+      selectedRowId = null;
+      selectedColumnId = null;
+      render();
+      return;
+    }
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !event.altKey) {
+      const ids = tree().flatMap((row) => row.columns.flatMap((column) => column.blocks.map((block) => block.id)));
+      if (!ids.length) return;
+      event.preventDefault();
+      const index = selectedId ? ids.indexOf(selectedId) : -1;
+      const next = event.key === "ArrowDown" ? Math.min(ids.length - 1, index + 1) : Math.max(0, index <= 0 ? 0 : index - 1);
+      selectedId = ids[next] ?? ids[0] ?? null;
+      selectedRowId = null;
+      selectedColumnId = null;
+      render();
+      return;
+    }
+    if (selectedRowId && (event.key === "Delete" || event.key === "Backspace")) {
+      event.preventDefault();
+      const id = selectedRowId;
+      selectedRowId = null;
+      setTree(removeRow(tree(), id));
+      return;
+    }
+    if (selectedRowId && event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault();
+      const index = tree().findIndex((row) => row.id === selectedRowId);
+      setTree(moveRow(tree(), selectedRowId, Math.max(0, index + (event.key === "ArrowUp" ? -1 : 1))));
+      return;
+    }
+    if (selectedRowId && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      setTree(duplicateRow(tree(), selectedRowId));
+      return;
+    }
+    if (!selectedId) return;
+    if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       const id = selectedId;
       selectedId = null;
       setTree(removeBlock(tree(), id));
       return;
     }
-    if (event.key === "Escape") {
-      selectedId = null;
-      showChecks = false;
-      render();
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      setTree(duplicateBlock(tree(), selectedId));
       return;
     }
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      const blocks = tree();
-      if (!blocks.length) return;
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       event.preventDefault();
-      const index = Math.max(0, blocks.findIndex((block) => block.id === selectedId));
-      const next = event.key === "ArrowDown" ? Math.min(blocks.length - 1, index + 1) : Math.max(0, index - 1);
-      selectedId = blocks[next]?.id ?? null;
-      render();
+      setTree(moveBlockBy(tree(), selectedId, event.key === "ArrowUp" ? -1 : 1));
+      return;
+    }
+    if (event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      setTree(shiftBlockColumn(tree(), selectedId, event.key === "ArrowLeft" ? -1 : 1));
     }
   };
+
   const onResize = () => fitEditorPreviews(wrap);
   window.addEventListener("keydown", onKey);
   window.addEventListener("resize", onResize);
@@ -722,6 +544,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   return {
     load(input: unknown) {
       history = createHistory(parseDocument(input));
+      selectedId = firstBlockId(history.present.newMessage);
       showGallery = false;
       render();
     },

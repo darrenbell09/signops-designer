@@ -26,7 +26,7 @@ const ALLOWED_ATTRS: Record<string, Set<string>> = {
   p: new Set(["style"]),
 };
 
-const SAFE_STYLE = /^(?:(?:color|background(?:-color)?|font(?:-family|-size|-weight|-style)?|text-decoration|text-align|line-height|padding(?:-(?:top|right|bottom|left))?|margin(?:-(?:top|right|bottom|left))?|border(?:-(?:top|right|bottom|left|collapse|spacing))?|width|height|max-width|display|vertical-align|letter-spacing)\s*:\s*[^;]+;?\s*)+$/i;
+const SAFE_STYLE = /^(?:(?:color|background(?:-color)?|font(?:-family|-size|-weight|-style)?|text-decoration|text-align|line-height|padding(?:-(?:top|right|bottom|left))?|margin(?:-(?:top|right|bottom|left))?|border(?:-(?:top|right|bottom|left|collapse|spacing|radius|style|width|color))?|width|height|max-width|display|vertical-align|letter-spacing)\s*:\s*[^;]+;?\s*)+$/i;
 
 export function escapeHtml(value: string): string {
   return value
@@ -63,11 +63,13 @@ export function safeUrl(value: string): string {
 }
 
 const RELATIVE_IMAGE = /^\.\/[A-Za-z0-9][A-Za-z0-9._/-]*\.(?:svg|png|jpe?g|gif|webp)$/i;
+const DATA_IMAGE = /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 export function safeImageSrc(value: string): string {
   const trimmed = value.trim();
   if (!trimmed || trimmed.includes("..") || trimmed.startsWith("//")) return "";
   if (RELATIVE_IMAGE.test(trimmed)) return trimmed;
+  if (trimmed.length <= 180_000 && DATA_IMAGE.test(trimmed)) return trimmed;
   const absolute = safeUrl(trimmed);
   return absolute.startsWith("https:") ? absolute : "";
 }

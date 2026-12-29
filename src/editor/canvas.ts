@@ -1,0 +1,284 @@
+import { rowFromBlocks } from "../model/layout.ts";
+import { FIELD_TOKENS } from "../model/tokens.ts";
+import type { Block, BrandKit, DropTarget, LayoutRow, Person, RenderAppearance } from "../model/types.ts";
+import { renderRows } from "../render/html.ts";
+import { el } from "./dom.ts";
+import { icon } from "./icons.ts";
+
+export type CanvasActions = {
+  selectBlock: (id: string) => void;
+  selectRow: (id: string) => void;
+  selectColumn: (id: string) => void;
+  editText: (id: string, content: string) => void;
+  drop: (payload: string, target: DropTarget) => void;
+  moveBlock: (id: string, delta: number) => void;
+  shiftColumn: (id: string, delta: number) => void;
+  duplicate: (id: string) => void;
+  remove: (id: string) => void;
+  resize: (rowId: string, widths: number[]) => void;
+  patchStyle: (id: string, patch: Partial<Block["style"]>) => void;
+};
+
+export type CanvasState = {
+  rows: LayoutRow[];
+  selectedId: string | null;
+  selectedRowId: string | null;
+  selectedColumnId: string | null;
+  person: Person;
+  brand: BrandKit;
+  appearance: RenderAppearance;
+  mobile: boolean;
+  reply: boolean;
+};
+
+function payloadOf(event: DragEvent): string {
+  return event.dataTransfer?.getData("text/plain") ?? "";
+}
+
+function markDrop(node: HTMLElement, target: DropTarget, actions: CanvasActions): void {
+  node.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    node.classList.add("is-over");
+  });
+  node.addEventListener("dragleave", () => node.classList.remove("is-over"));
+  node.addEventListener("drop", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    node.classList.remove("is-over");
+    const payload = payloadOf(event);
+    if (payload) actions.drop(payload, target);
+  });
+}
+
+function insertion(label: string, target: DropTarget, actions: CanvasActions): HTMLElement {
+  const zone = el("div", { class: "sod-insert", "aria-label": label });
+  markDrop(zone, target, actions);
+  return zone;
+}
+
+export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLElement {
+  const pane = el("div", { class: `sod-canvas${state.appearance === "dark" ? " dark-stage" : ""}` });
+  const note = state.mobile
+    ? "Mobile simulation. Blocks marked hide on mobile are omitted."
+    : state.appearance === "dark"
+      ? "Dark mode simulation. Table, text, and logo plate are remapped. This is not a real client."
+      : "Outlook desktop simulation. Tables and fixed widths only.";
+  pane.append(el("p", { class: "sod-note" }, note));
+  const stage = el("div", { class: "sod-stage" });
+  const mail = el("div", { class: `sod-mail${state.mobile ? " mobile" : ""}${state.appearance === "dark" ? " dark" : ""}` });
+  const bar = el("div", { class: "sod-mail-bar" });
+  bar.append(el("span", { class: "sod-mail-dot" }), el("span", { class: "sod-mail-dot" }), el("span", { class: "sod-mail-dot" }));
+  bar.append(el("span", { class: "sod-mail-title" }, "Message"));
+  const body = el("div", { class: "sod-mail-body" });
+  body.append(el("p", { class: "sod-note" }, "To: partner@external.example · Subject: Q1 plan"));
+  const drop = el("div", { class: "sod-drop" });
+  drop.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    pane.closest(".sod-root")?.classList.add("sod-dragging");
+  });
+  drop.addEventListener("dragleave", (event) => {
+    if (event.target === drop) pane.closest(".sod-root")?.classList.remove("sod-dragging");
+  });
+  drop.addEventListener("drop", () => pane.closest(".sod-root")?.classList.remove("sod-dragging"));
+  drop.append(insertion("Insert row at start", { kind: "row", index: 0 }, actions));
+  state.rows.forEach((row, rowIndex) => {
+    drop.append(renderRow(row, rowIndex, state, actions));
+    drop.append(insertion("Insert row", { kind: "row", index: rowIndex + 1 }, actions));
+  });
+  if (!state.rows.length) drop.append(el("p", { class: "sod-empty" }, "Drop a block here to start the signature."));
+  body.append(drop);
+  mail.append(bar, body);
+  stage.append(mail);
+  pane.append(stage);
+  return pane;
+}
+
+function renderRow(row: LayoutRow, rowIndex: number, state: CanvasState, actions: CanvasActions): HTMLElement {
+  const wrap = el("div", { class: `sod-layout-row${state.selectedRowId === row.id ? " selected" : ""}` });
+  const chrome = el("button", {
+    class: "sod-row-handle",
+    type: "button",
+    draggable: "true",
+    "aria-label": `Select row ${rowIndex + 1}`,
+    "data-hint": "Drag to reorder row",
+  }, `Row ${rowIndex + 1}`);
+  chrome.addEventListener("click", () => actions.selectRow(row.id));
+  chrome.addEventListener("dragstart", (event) => {
+    event.dataTransfer?.setData("text/plain", `row:${row.id}`);
+    wrap.closest(".sod-root")?.classList.add("sod-dragging");
+  });
+  chrome.addEventListener("dragend", () => wrap.closest(".sod-root")?.classList.remove("sod-dragging"));
+  const cols = el("div", { class: "sod-layout-cols" });
+  cols.style.gridTemplateColumns = row.columns.map((column) => `${column.width}fr`).join(" 8px ");
+  row.columns.forEach((column, columnIndex) => {
+    const col = el("div", { class: `sod-layout-col${state.selectedColumnId === column.id ? " selected" : ""}` });
+    col.addEventListener("click", (event) => {
+      if (event.target === col) actions.selectColumn(column.id);
+    });
+    col.append(insertion("Drop at start of column", { kind: "stack", columnId: column.id, index: 0 }, actions));
+    column.blocks.forEach((block, blockIndex) => {
+      col.append(renderBlock(block, state, actions));
+      col.append(insertion("Drop in column", { kind: "stack", columnId: column.id, index: blockIndex + 1 }, actions));
+    });
+    if (!column.blocks.length) {
+      const empty = el("div", { class: "sod-col-empty" }, "Drop here");
+      markDrop(empty, { kind: "stack", columnId: column.id, index: 0 }, actions);
+      col.append(empty);
+    }
+    cols.append(col);
+    if (columnIndex < row.columns.length - 1) cols.append(divider(row, columnIndex, cols, actions));
+  });
+  wrap.append(chrome, cols);
+  return wrap;
+}
+
+function divider(row: LayoutRow, index: number, cols: HTMLElement, actions: CanvasActions): HTMLElement {
+  const handle = el("button", { class: "sod-split", type: "button", "aria-label": "Drag to resize columns" });
+  handle.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const widths = row.columns.map((column) => column.width);
+    const step = event.key === "ArrowLeft" ? -4 : 4;
+    widths[index] = (widths[index] ?? 50) + step;
+    widths[index + 1] = (widths[index + 1] ?? 50) - step;
+    actions.resize(row.id, widths);
+  });
+  handle.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const widths = row.columns.map((column) => column.width);
+    let next = [...widths];
+    const move = (moveEvent: PointerEvent) => {
+      const delta = ((moveEvent.clientX - startX) / Math.max(1, cols.clientWidth)) * 100;
+      next = [...widths];
+      const left = next[index] ?? 50;
+      const right = next[index + 1] ?? 50;
+      next[index] = left + delta;
+      next[index + 1] = right - delta;
+      cols.style.gridTemplateColumns = next.map((width) => `${Math.max(8, width)}fr`).join(" 8px ");
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      actions.resize(row.id, next);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  });
+  return handle;
+}
+
+function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): HTMLElement {
+  const selected = state.selectedId === block.id;
+  const card = el("div", {
+    class: `sod-block${selected ? " selected" : ""}`,
+    draggable: "true",
+    tabindex: "0",
+    "data-block": block.id,
+  });
+  card.addEventListener("dragstart", (event) => {
+    event.dataTransfer?.setData("text/plain", `block:${block.id}`);
+    card.classList.add("dragging");
+    card.closest(".sod-root")?.classList.add("sod-dragging");
+  });
+  card.addEventListener("dragend", () => {
+    card.classList.remove("dragging");
+    card.closest(".sod-root")?.classList.remove("sod-dragging");
+  });
+  card.setAttribute("role", "button");
+  card.setAttribute("aria-label", `${block.type} block`);
+  card.addEventListener("click", (event) => {
+    event.stopPropagation();
+    actions.selectBlock(block.id);
+  });
+  card.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      actions.selectBlock(block.id);
+    }
+  });
+  const besideLeft = el("div", { class: "sod-beside left", "aria-label": "Drop to the left" });
+  const besideRight = el("div", { class: "sod-beside right", "aria-label": "Drop to the right" });
+  markDrop(besideLeft, { kind: "beside", blockId: block.id, side: "left" }, actions);
+  markDrop(besideRight, { kind: "beside", blockId: block.id, side: "right" }, actions);
+  const body = el("div", { class: "sod-block-body" });
+  if ((block.type === "text" || block.type === "legal") && selected) {
+    const edit = el("div", { class: "sod-inline", contenteditable: "true", role: "textbox", "aria-label": "Edit text" });
+    edit.textContent = block.content;
+    edit.addEventListener("click", (event) => event.stopPropagation());
+    edit.addEventListener("paste", (event) => {
+      event.preventDefault();
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      const selection = window.getSelection();
+      if (!selection || selection.rangeCount === 0) {
+        edit.textContent = `${edit.textContent ?? ""}${text}`;
+        return;
+      }
+      selection.deleteFromDocument();
+      selection.getRangeAt(0).insertNode(document.createTextNode(text));
+      selection.collapseToEnd();
+    });
+    edit.addEventListener("blur", () => actions.editText(block.id, edit.textContent ?? ""));
+    body.append(edit);
+    const tokens = el("div", { class: "sod-tokens sod-inline-tokens" });
+    for (const token of FIELD_TOKENS.slice(0, 4)) {
+      const chip = el("button", { class: "sod-token", type: "button" }, `{{${token.key}}}`);
+      chip.addEventListener("mousedown", (event) => event.preventDefault());
+      chip.addEventListener("click", (event) => {
+        event.stopPropagation();
+        actions.editText(block.id, `${edit.textContent ?? ""}${`{{${token.key}}`}`);
+      });
+      tokens.append(chip);
+    }
+    body.append(tokens);
+  } else {
+    body.innerHTML = renderRows([rowFromBlocks([block])], {
+      person: state.person,
+      brand: state.brand,
+      variant: state.reply ? "reply" : "newMessage",
+      appearance: state.appearance,
+      mobile: state.mobile,
+    });
+  }
+  const mini = el("div", { class: "sod-mini", role: "toolbar", "aria-label": `${block.type} actions` });
+  const action = (label: string, name: "up" | "down" | "copy" | "trash", run: () => void, key?: string) => {
+    const btn = el("button", { type: "button", "aria-label": label, "data-hint": label });
+    if (key) btn.setAttribute("data-key", key);
+    btn.append(icon(name, 14));
+    btn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      run();
+    });
+    return btn;
+  };
+  mini.append(
+    action("Move up", "up", () => actions.moveBlock(block.id, -1)),
+    action("Move down", "down", () => actions.moveBlock(block.id, 1)),
+    action("Duplicate", "copy", () => actions.duplicate(block.id)),
+    action("Delete", "trash", () => actions.remove(block.id), "Del"),
+  );
+  if (block.type === "text" || block.type === "legal") {
+    const bold = el("button", { type: "button", "aria-label": "Toggle bold", "data-hint": "Bold" }, "B");
+    bold.addEventListener("click", (event) => {
+      event.stopPropagation();
+      actions.patchStyle(block.id, { bold: !block.style.bold, fontWeight: block.style.bold ? 400 : 700 });
+    });
+    mini.prepend(bold);
+  }
+  const keys = el("div", { class: "sod-key-moves" });
+  const left = el("button", { class: "sod-btn", type: "button" }, "Column left");
+  const right = el("button", { class: "sod-btn", type: "button" }, "Column right");
+  left.addEventListener("click", (event) => {
+    event.stopPropagation();
+    actions.shiftColumn(block.id, -1);
+  });
+  right.addEventListener("click", (event) => {
+    event.stopPropagation();
+    actions.shiftColumn(block.id, 1);
+  });
+  keys.append(left, right);
+  card.append(besideLeft, body, besideRight, mini);
+  if (selected) card.append(keys);
+  return card;
+}

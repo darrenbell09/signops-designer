@@ -23,7 +23,7 @@ test("seven starter layouts parse and render a name", () => {
 
 test("dark appearance remaps the signature surface and ink", () => {
   const { html } = renderSignature({
-    document: starterById("classic"),
+    document: starterById("minimal"),
     person: SAMPLE_PERSON,
     brand: SAMPLE_BRAND,
     appearance: "dark",
@@ -35,7 +35,7 @@ test("dark appearance remaps the signature surface and ink", () => {
 
 test("light appearance keeps a white signature surface", () => {
   const { html } = renderSignature({
-    document: starterById("classic"),
+    document: starterById("minimal"),
     person: SAMPLE_PERSON,
     brand: SAMPLE_BRAND,
   });

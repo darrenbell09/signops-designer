@@ -17,13 +17,17 @@ SignOps Designer is an embeddable signature editor and a static admin-console pr
 
 ## Document model
 
-Schema version `1`. A signature document holds:
+Schema version `2`. A signature document holds:
 
 - `id`, `name`, `brandKitId`
-- `newMessage` and `reply` block trees
+- `newMessage` and `reply` as rows of one to four columns
 - `updatedAt`
 
-Blocks are a discriminated union: `logo`, `photo`, `text`, `contact`, `social`, `banner`, `legal`, `divider`, `spacer`, `columns`. Columns hold child blocks. Unknown types fail parse.
+Each row stores column widths, gap, vertical alignment, padding, background, border, and visibility. Each column stores its blocks, width, padding, background, border, and vertical alignment. Nesting stops at one level: a column holds leaf blocks only.
+
+Blocks are a discriminated union: `logo`, `photo`, `text`, `contact`, `social`, `banner`, `legal`, `divider`, `spacer`. Unknown types fail parse. Schema version `1` documents still load. A legacy `columns` block becomes a 40/60 row, and nested legacy columns flatten into that row.
+
+Every block carries style, padding, margin, and visibility. Text style includes font, size, weight, color, line height, letter spacing, alignment, and an optional link. Image blocks can take a brand-kit source, a person photo, or a custom upload. Contact, social, banner, divider, and spacer blocks expose their own fields.
 
 Field tokens use `{{display_name}}` form. The catalog is exported for hosts. Unknown tokens stay visible in the editor and render empty after merge, with a warning.
 
@@ -33,22 +37,28 @@ Parse is the only entry for external JSON. Internal operations assume a valid do
 
 1. Parse JSON.
 2. Resolve tokens against a person and brand kit.
-3. Emit table-based HTML with inline styles and email-safe font stacks.
+3. Emit nested presentation tables with fixed pixel widths, `valign`, and inline styles.
 4. Sanitize with an allowlist of tags, attributes, and URL schemes.
 5. Emit a plain-text alternative from the same resolved tree.
 
-Images must be `https:`, a same-origin relative path such as `./assets/logo.svg`, or empty. `javascript:`, `data:`, parent paths, and event attributes never survive sanitize.
+The outer signature table is 320px wide. Column widths are converted to pixels after row gap is subtracted. Outlook desktop receives tables only: no flex or grid in the sent HTML.
+
+Images must be `https:`, a same-origin relative path such as `./assets/logo.svg`, a short `data:image` upload, or empty. `javascript:`, parent paths, and event attributes never survive sanitize.
+
+Hide-on-reply is applied when the reply variant is rendered. Hide-on-mobile is applied in the mobile preview. Sent Outlook HTML stays on the desktop render path.
 
 ## Editor
 
 `mountDesigner(root, options)` returns `{ load, save, renderHtml, destroy }`.
 
-- Toolbox tiles show an original icon and label. Drag or click adds a block.
-- Canvas rows show the rendered block, a reorder handle, and drop slots between blocks. Blocks nested in Columns are selectable on the canvas and in the layer list.
-- Canvas selection drives the inspector. The selected block shows a compact icon toolbar for move, duplicate, and delete.
-- Logo blocks render the brand kit image when a safe URL is set, with a width control. Divider blocks draw a visible rule.
+- The canvas is a row and column grid. Palette tiles drag into a column, between rows, or beside a block to create a column.
+- Column dividers resize by drag or arrow keys. Width presets are `1`, `1:1`, `1:2`, `2:1`, `1:1:1`, and `1:1:1:1`.
+- Rows can be reordered by drag, duplicated, and deleted. Alt+arrow keys move a selected block or row. Column left and right buttons are the keyboard stand-in for a beside drop.
+- Drop zones and insertion lines appear while a drag is in progress.
+- Layout presets include photo left, logo top, two-column contact, banner bottom, and logo rail.
+- Click a text or legal block to edit it on the canvas. Token chips insert `{{field}}` values.
+- The inspector shows controls for the selected block, column, or row, including padding, margin, and visibility.
 - Dark-mode preview remaps the signature table, text, and logo plate. Sent HTML stays on the light render path.
-- Inline edit on text and legal blocks. The inspector token chips insert `{{field}}` values.
 - Undo/redo is a snapshot stack for the session.
 - Version history stores named snapshots in memory for the prototype. Hosts persist JSON.
 - Preview modes: Outlook desktop, Outlook web, Gmail, mobile, dark mode. Each is labelled as a simulation.
@@ -62,7 +72,7 @@ The demo and library ship as static files. Pages use `script-src 'self'` and `fo
 
 ## Prototype
 
-`demo/` is a static SignOps console with fake Northline Instruments data. Hash routes cover Home, Signatures, the designer, Rules, Disclaimers, Campaigns, Tester, Analytics, and Meeting Branding. The console uses a restrained graphite surface with one deep-teal accent, elevation tokens, 1px inner highlights, squared badges, empty and error states, and a skeleton loading shell. A command menu opens with ⌘K or Ctrl+K and can jump to a signature even while the designer is already open. Arrow keys move the active command, Escape restores focus to the control that opened the menu, and inspector sliders keep keyboard focus while the value steps. The designer canvas sits in an email window on a dotted stage. Inspector sliders show tabular values. Motion respects `prefers-reduced-motion`.
+`demo/` is a static SignOps console with fake Northline Instruments data. Hash routes cover Home, Signatures, the designer, Rules, Disclaimers, Campaigns, Tester, Analytics, and Meeting Branding. The console uses a near-monochrome graphite surface with one deep-teal accent, hairline borders, squared badges, empty and error states, and a skeleton loading shell. A command menu opens with ⌘K or Ctrl+K and can jump to a signature even while the designer is already open. Arrow keys move the active command, Escape restores focus to the control that opened the menu, and inspector sliders keep keyboard focus while the value steps. The designer canvas sits in an email window. Inspector sliders show tabular values. Motion respects `prefers-reduced-motion`.
 
 `npm run build` writes the hostable site to `dist/`. Open `dist/index.html` through any static server.
 
