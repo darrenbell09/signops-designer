@@ -43,12 +43,15 @@ Images must be `https:` or empty. `javascript:`, `data:`, and event attributes n
 
 `mountDesigner(root, options)` returns `{ load, save, renderHtml, destroy }`.
 
-- Toolbox drag or click adds a block.
+- Toolbox tiles show an original icon and label. Drag or click adds a block.
+- Canvas rows show the rendered block, a reorder handle, and drop slots between blocks.
 - Canvas selection drives the inspector.
+- Dark-mode preview remaps the signature table, text, and logo plate. Sent HTML stays on the light render path.
 - Inline edit on text and legal blocks. The inspector token chips insert `{{field}}` values.
 - Undo/redo is a snapshot stack for the session.
 - Version history stores named snapshots in memory for the prototype. Hosts persist JSON.
 - Preview modes: Outlook desktop, Outlook web, Gmail, mobile, dark mode. Each is labelled as a simulation.
+- Phone layout uses Blocks, Canvas, and Style panes.
 - Reply versus new message switches the active tree.
 - Deliverability checks run on the rendered HTML and logo pixels when available.
 
@@ -58,7 +61,7 @@ The demo and library ship as static files. Pages use `script-src 'self'` and `fo
 
 ## Prototype
 
-`demo/` is a static SignOps console with fake Northline Instruments data. Hash routes cover Home, Signatures, the designer, Rules, Disclaimers, Campaigns, Tester, Analytics, and Meeting Branding.
+`demo/` is a static SignOps console with fake Northline Instruments data. Hash routes cover Home, Signatures, the designer, Rules, Disclaimers, Campaigns, Tester, Analytics, and Meeting Branding. The console uses one spacing and type scale, squared badges, empty and error states, and a short loading shell.
 
 `npm run build` writes the hostable site to `dist/`. Open `dist/index.html` through any static server.
 

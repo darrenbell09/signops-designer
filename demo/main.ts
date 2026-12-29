@@ -1,3 +1,4 @@
+import { parseDocument } from "../src/model/parse.ts";
 import { STARTERS, starterById } from "../src/model/starters.ts";
 import { SAMPLE_BRAND, SAMPLE_PERSON } from "../src/model/tokens.ts";
 import { renderHtml } from "../src/render/html.ts";
@@ -10,6 +11,7 @@ type DesignerApi = {
       document?: unknown;
       onSave?: (json: string) => void;
       onClose?: () => void;
+      startInGallery?: boolean;
     },
   ) => { save: () => string; destroy: () => void };
 };
@@ -54,6 +56,9 @@ const state = {
   testerTo: "partner@external.example",
   testerRan: false,
   designer: null as { save: () => string; destroy: () => void } | null,
+  loading: true,
+  error: "",
+  openGallery: false,
 };
 
 function esc(value: string): string {
@@ -100,12 +105,39 @@ function render(): void {
   state.route = routeFromHash();
   const app = document.getElementById("app");
   if (!app) return;
+  if (state.loading) {
+    app.replaceChildren(loadingView());
+    return;
+  }
+  if (state.route !== "signatures") state.menuId = null;
   if (state.designer && state.route !== "designer") {
     state.designer.destroy();
     state.designer = null;
   }
   app.replaceChildren(shell());
   if (state.route === "designer") mountEditor();
+  if (state.route === "signatures") {
+    const search = document.querySelector<HTMLInputElement>(".search");
+    if (search && document.activeElement !== search && state.query) {
+      search.focus();
+      search.setSelectionRange(state.query.length, state.query.length);
+    }
+  }
+}
+
+function loadingView(): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "panel loading";
+  box.setAttribute("role", "status");
+  const title = document.createElement("strong");
+  title.textContent = "Loading the SignOps console";
+  box.append(title);
+  for (let i = 0; i < 3; i += 1) {
+    const bar = document.createElement("div");
+    bar.className = "skeleton";
+    box.append(bar);
+  }
+  return box;
 }
 
 function shell(): HTMLElement {
@@ -219,14 +251,44 @@ function homeView(): HTMLElement {
   kpis.className = "kpis";
   kpis.innerHTML = `
     <div class="card kpi"><span class="meta">Licensed users covered</span><strong>218 / 230</strong><span class="badge ok">Healthy</span></div>
-    <div class="card kpi"><span class="meta">Signatures live</span><strong>3</strong><span class="badge">2 external</span></div>
+    <div class="card kpi"><span class="meta">Signatures live</span><strong>${state.signatures.filter((item) => item.enabled).length}</strong><span class="badge">${state.signatures.length} total</span></div>
     <div class="card kpi"><span class="meta">Disclaimers live</span><strong>1</strong><span class="badge ok">Live</span></div>
     <div class="card kpi"><span class="meta">Last directory sync</span><strong>14m ago</strong><span class="badge">Sample</span></div>
   `;
   box.append(kpis);
+  const grid = document.createElement("div");
+  grid.className = "home-grid";
+  const recent = document.createElement("div");
+  recent.className = "panel";
+  const recentTitle = document.createElement("strong");
+  recentTitle.textContent = "Recent signatures";
+  recent.append(recentTitle);
+  const list = document.createElement("div");
+  list.className = "recent";
+  for (const sig of state.signatures.slice(0, 4)) {
+    const item = document.createElement("button");
+    item.type = "button";
+    const name = document.createElement("span");
+    name.textContent = sig.name;
+    const status = document.createElement("span");
+    status.className = `badge${sig.enabled ? " ok" : ""}`;
+    status.textContent = sig.enabled ? "Live" : "Not applied";
+    item.append(name, status);
+    item.addEventListener("click", () => {
+      state.selectedId = sig.id;
+      go("designer");
+    });
+    list.append(item);
+  }
+  recent.append(list);
   const shortcuts = document.createElement("div");
   shortcuts.className = "panel";
-  shortcuts.innerHTML = `<strong>Shortcuts</strong><p class="meta">Create a signature, test a sender and recipient, or review disclaimers. All data on this site is fake.</p>`;
+  const shortcutTitle = document.createElement("strong");
+  shortcutTitle.textContent = "Shortcuts";
+  const shortcutCopy = document.createElement("p");
+  shortcutCopy.className = "meta";
+  shortcutCopy.textContent = "Create a signature, test a sender and recipient, or review disclaimers. All data on this site is fake.";
+  shortcuts.append(shortcutTitle, shortcutCopy);
   const row = document.createElement("div");
   row.className = "row";
   for (const [label, route] of [
@@ -239,7 +301,8 @@ function homeView(): HTMLElement {
     row.append(btn);
   }
   shortcuts.append(row);
-  box.append(shortcuts);
+  grid.append(recent, shortcuts);
+  box.append(grid);
   return box;
 }
 
@@ -261,6 +324,7 @@ function signaturesView(): HTMLElement {
       document: { ...doc, id, name: "New signature" },
     });
     state.selectedId = id;
+    state.openGallery = true;
     go("designer");
   });
   const importBtn = button("Import Signature");
@@ -304,11 +368,16 @@ function signaturesView(): HTMLElement {
     tabs.append(tab);
   }
   const search = document.createElement("input");
+  search.className = "search";
   search.placeholder = "Search signatures";
+  search.setAttribute("aria-label", "Search signatures");
   search.value = state.query;
   search.addEventListener("input", () => {
     state.query = search.value;
     render();
+    const next = document.querySelector<HTMLInputElement>(".search");
+    next?.focus();
+    next?.setSelectionRange(state.query.length, state.query.length);
   });
   tabs.append(search);
   box.append(tabs);
@@ -359,7 +428,21 @@ function signaturesView(): HTMLElement {
       box.append(card);
     }
   }
-  for (const sig of visibleSignatures()) {
+  const visible = visibleSignatures();
+  if (!visible.length && (state.folderId || state.query)) {
+    const empty = document.createElement("div");
+    empty.className = "panel empty";
+    const title = document.createElement("strong");
+    title.textContent = state.query ? "No signatures match this search" : "This folder is empty";
+    const copy = document.createElement("p");
+    copy.className = "meta";
+    copy.textContent = state.query
+      ? "Clear the search or create a signature."
+      : "Move a signature into this folder, or create one here.";
+    empty.append(title, copy);
+    box.append(empty);
+  }
+  for (const sig of visible) {
     box.append(signatureCard(sig));
   }
   return box;
@@ -372,7 +455,7 @@ function signatureCard(sig: DemoSignature): HTMLElement {
   thumbEl.className = "thumb";
   thumbEl.innerHTML = thumb(sig);
   const info = document.createElement("div");
-  info.innerHTML = `<strong>${esc(sig.name)}</strong><div class="meta">Senders</div><div>${esc(sig.senders)}</div>`;
+  info.innerHTML = `<div class="sig-name"><strong>${esc(sig.name)}</strong><span class="badge${sig.enabled ? " ok" : ""}">${sig.enabled ? "Live" : "Not applied"}</span></div><div class="meta">Senders</div><div>${esc(sig.senders)}</div>`;
   const config = document.createElement("div");
   config.innerHTML = `
     <div class="meta">Configuration</div>
@@ -381,7 +464,7 @@ function signatureCard(sig: DemoSignature): HTMLElement {
     <div>${esc(sig.recipients)}</div>
   `;
   const actions = document.createElement("div");
-  actions.className = "actions";
+  actions.className = "actions menu";
   const edit = button("Edit Design", "primary");
   edit.addEventListener("click", () => {
     state.selectedId = sig.id;
@@ -465,17 +548,44 @@ function designerHost(): HTMLElement {
 function mountEditor(): void {
   const host = document.getElementById("designer-host");
   const sig = selected();
-  if (!host || !sig || !window.SignOpsDesigner) return;
-  state.designer = window.SignOpsDesigner.mountDesigner(host, {
-    document: sig.document,
-    onSave(json) {
-      sig.document = JSON.parse(json) as DemoSignature["document"];
-      sig.name = sig.document.name;
-    },
-    onClose() {
-      go("signatures");
-    },
-  });
+  if (!host) return;
+  if (!sig || !window.SignOpsDesigner) {
+    const error = document.createElement("div");
+    error.className = "panel error";
+    error.setAttribute("role", "alert");
+    const title = document.createElement("strong");
+    title.textContent = "The designer could not open";
+    const copy = document.createElement("p");
+    copy.className = "meta";
+    copy.textContent = sig ? "The editor script did not load." : "No signature is selected.";
+    const back = button("Back to signatures", "primary");
+    back.addEventListener("click", () => go("signatures"));
+    error.append(title, copy, back);
+    host.append(error);
+    return;
+  }
+  try {
+    const startInGallery = state.openGallery;
+    state.openGallery = false;
+    state.designer = window.SignOpsDesigner.mountDesigner(host, {
+      document: sig.document,
+      startInGallery,
+      onSave(json) {
+        sig.document = parseDocument(JSON.parse(json));
+        sig.name = sig.document.name;
+      },
+      onClose() {
+        go("signatures");
+      },
+    });
+  } catch {
+    state.error = "This signature document could not be opened.";
+    const error = document.createElement("div");
+    error.className = "panel error";
+    error.setAttribute("role", "alert");
+    error.textContent = state.error;
+    host.append(error);
+  }
 }
 
 function rulesView(): HTMLElement {
@@ -642,7 +752,17 @@ function placeholder(title: string, text: string): HTMLElement {
 }
 
 window.addEventListener("hashchange", render);
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && state.menuId) {
+    state.menuId = null;
+    render();
+  }
+});
 if (!location.hash) location.hash = "#/home";
 render();
+window.setTimeout(() => {
+  state.loading = false;
+  render();
+}, 180);
 
 void STARTERS;

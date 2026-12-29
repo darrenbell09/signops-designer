@@ -9,7 +9,7 @@ This repository holds the editor library and a static demo. It is not wired into
 - A TypeScript signature document model with schema version 1
 - A renderer that emits table-based HTML and a plain-text alternative
 - An allowlist HTML sanitizer on the render path
-- An embeddable designer: template gallery, drag-and-drop blocks, field tokens, brand kit styles, undo/redo, version history, reply versus new-message layouts, and client preview simulations
+- An embeddable designer: template gallery with live previews, a visual block palette, drag-and-drop with drop indicators, field tokens, brand kit styles, undo/redo, version history, reply versus new-message layouts, and client preview simulations including a remapped dark-mode preview
 - A static admin console prototype with fake Northline Instruments data
 
 ## Run the prototype
@@ -24,7 +24,9 @@ npm run demo
 
 `npm run demo` builds, then serves `dist/` at [http://127.0.0.1:4173](http://127.0.0.1:4173).
 
-The prototype is a static site. You can also copy `dist/` to any host that serves files. No backend is required.
+The prototype is a static site. You can also copy `dist/` to any host that serves files. No backend is required. Asset paths are relative, so the same `dist/` folder works at a domain root or in a subdirectory.
+
+On a phone-width screen the console stacks the signature cards, and the designer switches between Blocks, Canvas, and Style.
 
 ## Embed the designer
 

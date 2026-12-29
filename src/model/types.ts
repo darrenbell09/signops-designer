@@ -140,11 +140,13 @@ export type FieldToken = {
 };
 
 export type RenderVariant = "newMessage" | "reply";
+export type RenderAppearance = "light" | "dark";
 
 export type RenderOptions = {
   person: Person;
   brand: BrandKit;
   variant: RenderVariant;
+  appearance?: RenderAppearance;
 };
 
 export type DeliverabilityWarning = {

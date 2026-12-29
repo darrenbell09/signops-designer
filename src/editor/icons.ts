@@ -1,0 +1,31 @@
+import type { BlockType } from "../model/types.ts";
+
+const PATHS: Record<BlockType | "grip", string[]> = {
+  logo: ["M4 6h16v12H4V6zm2 2v8h12V8H6z", "M8 10h8v1.5H8V10zm0 3h5v1.5H8V13z"],
+  photo: ["M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M6.5 19c.7-3.2 2.8-5 5.5-5s4.8 1.8 5.5 5H6.5z"],
+  text: ["M6 6h12v2.2h-4.7V18h-2.6V8.2H6V6z"],
+  contact: ["M5 6h3v3H5V6zm5 0.6h9v1.8h-9V6.6z", "M5 11h3v3H5v-3zm5 0.6h9v1.8h-9v-1.8z", "M5 16h3v3H5v-3zm5 0.6h7v1.8h-7v-1.8z"],
+  social: ["M7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "M17 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "M12 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"],
+  banner: ["M3 8h18v8H3V8zm2 2v4h14v-4H5z", "M8 11h8v2H8v-2z"],
+  legal: ["M7 3h7l5 5v13H7V3zm7 1.8V9h4.2L14 4.8z", "M9 12h8v1.6H9V12zm0 3.2h6v1.6H9v-1.6z"],
+  divider: ["M4 11h16v2H4v-2z"],
+  spacer: ["M11 3h2v5h-2V3zm0 13h2v5h-2v-5z", "M7 11h10v2H7v-2z"],
+  columns: ["M4 5h7v14H4V5zm9 0h7v14h-7V5z"],
+  grip: ["M8 6h2.2v2.2H8V6zm5.8 0H16v2.2h-2.2V6z", "M8 10.9h2.2v2.2H8v-2.2zm5.8 0H16v2.2h-2.2v-2.2z", "M8 15.8h2.2V18H8v-2.2zm5.8 0H16V18h-2.2v-2.2z"],
+};
+
+export function icon(name: BlockType | "grip"): SVGSVGElement {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "18");
+  svg.setAttribute("height", "18");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  for (const d of PATHS[name]) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    path.setAttribute("fill", "currentColor");
+    svg.append(path);
+  }
+  return svg;
+}

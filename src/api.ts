@@ -3,7 +3,7 @@ import { isDarkLogoOnTransparent } from "./checks/darkLogo.ts";
 import { cloneDocument, parseDocument, serializeDocument } from "./model/parse.ts";
 import { STARTERS, blankDocument, starterById } from "./model/starters.ts";
 import { SAMPLE_BRAND, SAMPLE_PERSON, fieldCatalog } from "./model/tokens.ts";
-import type { BrandKit, Person, RenderVariant, SignatureDocument } from "./model/types.ts";
+import type { BrandKit, Person, RenderAppearance, RenderVariant, SignatureDocument } from "./model/types.ts";
 import { renderHtml } from "./render/html.ts";
 import { renderText } from "./render/text.ts";
 import { sanitizeHtml } from "./sanitize/html.ts";
@@ -13,6 +13,7 @@ export type RenderRequest = {
   person?: Person;
   brand?: BrandKit;
   variant?: RenderVariant;
+  appearance?: RenderAppearance;
 };
 
 export function loadDocument(input: unknown): SignatureDocument {
@@ -29,6 +30,7 @@ export function renderSignature(request: RenderRequest): { html: string; text: s
     person: request.person ?? SAMPLE_PERSON,
     brand: request.brand ?? SAMPLE_BRAND,
     variant: request.variant ?? "newMessage",
+    appearance: request.appearance ?? "light",
   };
   return {
     html: renderHtml(document, options),
