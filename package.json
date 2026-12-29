@@ -1,0 +1,20 @@
+{
+  "name": "signops-designer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Outlook-safe email signature designer and SignOps console prototype",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs --lib-only && node --experimental-strip-types --test tests/*.test.mjs",
+    "test:smoke": "node tests/smoke.playwright.mjs",
+    "demo": "npm run build && node scripts/serve.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright": "1.57.0",
+    "typescript": "5.9.3"
+  }
+}

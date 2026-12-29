@@ -1,0 +1,645 @@
+import { checkDeliverability } from "../checks/deliverability.ts";
+import { createHistory, pushHistory, redo, snapshotVersion, undo, type HistoryState, type VersionRecord } from "../model/history.ts";
+import { findBlock, findColumn, findRow, firstBlockId } from "../model/layout.ts";
+import {
+  activeTree,
+  addColumn,
+  appendBlock,
+  createBlock,
+  duplicateBlock,
+  duplicateRow,
+  moveBlock,
+  moveBlockBy,
+  moveRow,
+  placeBlock,
+  removeBlock,
+  removeRow,
+  setColumnWidths,
+  setRowPreset,
+  shiftBlockColumn,
+  updateBlock,
+  updateColumn,
+  updateRow,
+  withTree,
+} from "../model/ops.ts";
+import { cloneDocument, parseDocument, serializeDocument } from "../model/parse.ts";
+import { LAYOUT_PRESETS } from "../model/presets.ts";
+import { STARTERS, blankDocument } from "../model/starters.ts";
+import { SAMPLE_BRAND, SAMPLE_PERSON } from "../model/tokens.ts";
+import type { Block, BlockType, BrandKit, DropTarget, LayoutRow, Person, RenderVariant, SignatureDocument, WidthPreset } from "../model/types.ts";
+import { renderHtml, renderRows } from "../render/html.ts";
+import { renderCanvas } from "./canvas.ts";
+import { el, isTypingTarget } from "./dom.ts";
+import { commitEdit, createEditSession, draftEdit } from "./editing.ts";
+import { fitCanvas, fitFrame } from "./fitPreview.ts";
+import { icon } from "./icons.ts";
+import { renderInspector } from "./inspector.ts";
+import { shortcutLabel } from "./platform.ts";
+
+export type PreviewMode = "outlook-desktop" | "outlook-web" | "gmail" | "mobile" | "dark";
+export type MobilePane = "blocks" | "canvas" | "style";
+
+export type DesignerOptions = {
+  document?: unknown;
+  person?: Person;
+  brand?: BrandKit;
+  startInGallery?: boolean;
+  onSave?: (json: string) => void;
+  onClose?: () => void;
+};
+
+export type DesignerHandle = {
+  load: (input: unknown) => void;
+  save: () => string;
+  renderHtml: (variant?: RenderVariant) => string;
+  destroy: () => void;
+};
+
+const PALETTE: { type: BlockType; label: string }[] = [
+  { type: "logo", label: "Logo" },
+  { type: "photo", label: "Photo" },
+  { type: "text", label: "Text" },
+  { type: "contact", label: "Contact" },
+  { type: "social", label: "Social" },
+  { type: "banner", label: "Banner" },
+  { type: "legal", label: "Legal" },
+  { type: "divider", label: "Divider" },
+  { type: "spacer", label: "Spacer" },
+];
+
+const sodInk = new Map<string, { left: number; width: number }>();
+
+function fitEditorPreviews(root: HTMLElement): void {
+  for (const frame of Array.from(root.querySelectorAll<HTMLElement>(".sod-thumb"))) fitFrame(frame);
+  const drop = root.querySelector<HTMLElement>(".sod-drop");
+  if (drop) fitCanvas(drop);
+}
+
+function placeTabInk(root: HTMLElement): void {
+  root.querySelectorAll<HTMLElement>(".sod-tab-track").forEach((track, index) => {
+    const active = track.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!active) return;
+    let ink = track.querySelector<HTMLElement>(".sod-tab-ink");
+    if (!ink) {
+      ink = el("span", { class: "sod-tab-ink", "aria-hidden": "true" });
+      track.prepend(ink);
+    }
+    const prev = sodInk.get(String(index));
+    const next = { left: active.offsetLeft, width: active.offsetWidth };
+    if (prev && prev.width) {
+      ink.style.transition = "none";
+      ink.style.transform = `translateX(${prev.left}px)`;
+      ink.style.width = `${prev.width}px`;
+      void ink.offsetWidth;
+      ink.style.transition = "";
+    }
+    ink.style.transform = `translateX(${next.left}px)`;
+    ink.style.width = `${next.width}px`;
+    sodInk.set(String(index), next);
+  });
+}
+
+export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}): DesignerHandle {
+  const person = options.person ?? SAMPLE_PERSON;
+  const brand = options.brand ?? SAMPLE_BRAND;
+  let history: HistoryState = createHistory(options.document ? parseDocument(options.document) : blankDocument());
+  let versions: VersionRecord[] = [snapshotVersion(history.present, "Opened")];
+  let selectedId: string | null = firstBlockId(history.present.newMessage);
+  let selectedRowId: string | null = null;
+  let selectedColumnId: string | null = null;
+  let variant: RenderVariant = "newMessage";
+  let preview: PreviewMode = "outlook-desktop";
+  let mobilePane: MobilePane = "canvas";
+  let showGallery = options.startInGallery ?? !options.document;
+  let showHistory = false;
+  let showChecks = false;
+  let advancedOpen = false;
+  let savedNote = "";
+  let focusInline = false;
+  const editSession = createEditSession();
+
+  const wrap = el("div", { class: "sod-root" });
+  root.replaceChildren(wrap);
+
+  const tree = () => activeTree(history.present, variant);
+  const commitText = () => {
+    const result = commitEdit(editSession, history.present);
+    if (result.changed && result.origin) {
+      history = {
+        past: [...history.past, result.origin].slice(-50),
+        present: history.present,
+        future: [],
+      };
+    }
+  };
+  const commit = (next: SignatureDocument) => {
+    commitText();
+    history = pushHistory(history, next);
+    savedNote = "";
+    render();
+  };
+  const setTree = (next: LayoutRow[]) => commit(withTree(history.present, variant, next));
+  const draftText = (id: string, content: string) => {
+    history = { ...history, present: draftEdit(editSession, history.present, variant, id, content) };
+    const area = wrap.querySelector<HTMLTextAreaElement>(".sod-pane.right textarea");
+    if (area && document.activeElement !== area) area.value = content;
+    const inline = wrap.querySelector<HTMLElement>(".sod-inline");
+    if (inline && document.activeElement !== inline && inline.textContent !== content) inline.textContent = content;
+  };
+
+  function render(): void {
+    wrap.replaceChildren();
+    wrap.append(topBar(), previewBar());
+    if (showGallery) {
+      wrap.append(gallery());
+      placeTabInk(wrap);
+      fitEditorPreviews(wrap);
+      return;
+    }
+    if (showHistory) {
+      wrap.append(historyView());
+      placeTabInk(wrap);
+      return;
+    }
+    wrap.append(mobileTabs());
+    const grid = el("div", { class: "sod-grid", "data-pane": mobilePane });
+    grid.append(toolbox(), canvas(), inspector());
+    wrap.append(grid);
+    placeTabInk(wrap);
+    fitEditorPreviews(wrap);
+    if (focusInline) {
+      focusInline = false;
+      const inline = wrap.querySelector<HTMLElement>(".sod-inline");
+      if (inline) {
+        inline.focus();
+        const range = document.createRange();
+        range.selectNodeContents(inline);
+        range.collapse(false);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+    }
+  }
+
+  function topBar(): HTMLElement {
+    const bar = el("div", { class: "sod-top" });
+    const title = el("h2", {}, history.present.name);
+    const actions = el("div", { class: "sod-actions" });
+    const undoBtn = el("button", { class: "sod-icon-btn", type: "button", "aria-label": "Undo", "data-hint": "Undo", "data-key": shortcutLabel("Z") });
+    undoBtn.append(icon("undo"));
+    undoBtn.disabled = history.past.length === 0;
+    undoBtn.addEventListener("click", () => {
+      commitText();
+      history = undo(history);
+      render();
+    });
+    const redoBtn = el("button", { class: "sod-icon-btn", type: "button", "aria-label": "Redo", "data-hint": "Redo", "data-key": shortcutLabel("redo") });
+    redoBtn.append(icon("redo"));
+    redoBtn.disabled = history.future.length === 0;
+    redoBtn.addEventListener("click", () => {
+      commitText();
+      history = redo(history);
+      render();
+    });
+    const layouts = el("button", { class: "sod-btn", type: "button" }, "Layouts");
+    layouts.addEventListener("click", () => {
+      showGallery = true;
+      showHistory = false;
+      render();
+    });
+    const checksBtn = el("button", { class: "sod-btn", type: "button" }, "Checks");
+    checksBtn.addEventListener("click", () => {
+      showChecks = !showChecks;
+      mobilePane = "style";
+      render();
+    });
+    const saveBtn = el("button", { class: "sod-btn primary", type: "button", "aria-label": "Save", "data-hint": "Save", "data-key": shortcutLabel("S") }, "Save");
+    const persist = () => {
+      commitText();
+      versions = [snapshotVersion(history.present, "Saved"), ...versions];
+      options.onSave?.(serializeDocument(history.present));
+      savedNote = "Saved";
+      const note = wrap.querySelector<HTMLElement>(".sod-save-note");
+      if (note) note.textContent = savedNote;
+      else render();
+    };
+    saveBtn.addEventListener("click", persist);
+    const closeBtn = el("button", { class: "sod-btn", type: "button" }, "Close");
+    closeBtn.addEventListener("click", () => {
+      commitText();
+      options.onClose?.();
+    });
+    actions.append(undoBtn, redoBtn, layouts, checksBtn, saveBtn, closeBtn);
+    if (savedNote) actions.append(el("span", { class: "sod-save-note", role: "status" }, savedNote));
+    bar.append(title, actions);
+    return bar;
+  }
+
+  function previewBar(): HTMLElement {
+    const bar = el("div", { class: "sod-bar" });
+    const left = el("div", { class: "sod-tabs sod-tab-track" });
+    left.append(el("span", { class: "sod-badge" }, person.display_name));
+    const modes: [PreviewMode, string][] = [
+      ["outlook-desktop", "Outlook"],
+      ["outlook-web", "Web"],
+      ["gmail", "Gmail"],
+      ["mobile", "Mobile"],
+      ["dark", "Dark"],
+    ];
+    for (const [id, label] of modes) {
+      const btn = el("button", { class: "sod-tab", type: "button" }, label);
+      btn.setAttribute("aria-pressed", preview === id ? "true" : "false");
+      btn.addEventListener("click", () => {
+        preview = id;
+        render();
+      });
+      left.append(btn);
+    }
+    const right = el("div", { class: "sod-tabs sod-tab-track" });
+    for (const [id, label] of [["newMessage", "New"], ["reply", "Reply"]] as const) {
+      const btn = el("button", { class: "sod-tab", type: "button" }, label);
+      btn.setAttribute("aria-pressed", variant === id ? "true" : "false");
+      btn.addEventListener("click", () => {
+        variant = id;
+        selectedId = firstBlockId(activeTree(history.present, id));
+        render();
+      });
+      right.append(btn);
+    }
+    bar.append(left, right);
+    return bar;
+  }
+
+  function mobileTabs(): HTMLElement {
+    const bar = el("div", { class: "sod-mobile-tabs sod-tab-track" });
+    for (const [id, label] of [["blocks", "Blocks"], ["canvas", "Canvas"], ["style", "Style"]] as const) {
+      const btn = el("button", { class: "sod-tab", type: "button" }, label);
+      btn.setAttribute("aria-pressed", mobilePane === id ? "true" : "false");
+      btn.addEventListener("click", () => {
+        mobilePane = id;
+        render();
+      });
+      bar.append(btn);
+    }
+    return bar;
+  }
+
+  function gallery(): HTMLElement {
+    const box = el("div");
+    box.append(el("p", { class: "sod-note sod-gallery-note" }, "Start from a layout or a finished starter. Previews use the current brand kit."));
+    const grid = el("div", { class: "sod-gallery" });
+    const blank = LAYOUT_PRESETS.find((preset) => preset.id === "blank") ?? LAYOUT_PRESETS[0];
+    if (blank) {
+      grid.append(galleryCard(blank.name, blank.blurb, blank.rows(), () => {
+        const next = cloneDocument(history.present);
+        const rows = blank.rows();
+        selectedId = firstBlockId(rows);
+        showGallery = false;
+        commit(withTree(next, variant, rows));
+      }));
+    }
+    for (const preset of LAYOUT_PRESETS) {
+      if (preset.id === "blank") continue;
+      grid.append(galleryCard(preset.name, preset.blurb, preset.rows(), () => {
+        const next = cloneDocument(history.present);
+        const rows = preset.rows();
+        selectedId = firstBlockId(rows);
+        showGallery = false;
+        commit(withTree(next, variant, rows));
+      }));
+    }
+    for (const starter of STARTERS) {
+      if (starter.id === "blank") continue;
+      const rows = variant === "reply" ? starter.document.reply : starter.document.newMessage;
+      grid.append(galleryCard(starter.name, starter.blurb, rows, () => {
+        history = createHistory({ ...cloneDocument(starter.document), name: starter.name });
+        selectedId = firstBlockId(history.present.newMessage);
+        showGallery = false;
+        render();
+      }));
+    }
+    box.append(grid);
+    return box;
+  }
+
+  function galleryCard(name: string, blurb: string, rows: LayoutRow[], use: () => void): HTMLElement {
+    const card = el("article", { class: "sod-card" });
+    const thumb = el("div", { class: "sod-thumb" });
+    thumb.innerHTML = renderRows(rows, { person, brand, variant: "newMessage" });
+    card.append(el("h3", {}, name), el("p", { class: "sod-note" }, blurb), thumb);
+    const button = el("button", { class: "sod-btn primary", type: "button" }, "Use layout");
+    button.addEventListener("click", use);
+    card.append(button);
+    return card;
+  }
+
+  function toolbox(): HTMLElement {
+    const pane = el("div", { class: "sod-pane left" });
+    pane.append(el("p", { class: "sod-label" }, "BLOCKS"));
+    const palette = el("div", { class: "sod-palette" });
+    for (const item of PALETTE) {
+      const tile = el("button", { class: "sod-tool", type: "button", draggable: "true" });
+      tile.append(icon(item.type), el("span", {}, item.label));
+      tile.addEventListener("dragstart", (event) => {
+        event.dataTransfer?.setData("text/plain", `palette:${item.type}`);
+      });
+      tile.addEventListener("click", () => {
+        const block = createBlock(item.type);
+        selectedId = block.id;
+        focusInline = block.type === "text" || block.type === "legal";
+        setTree(appendBlock(tree(), block));
+      });
+      palette.append(tile);
+    }
+    pane.append(palette);
+    pane.append(el("p", { class: "sod-label" }, "ROWS"));
+    tree().forEach((row, index) => {
+      const btn = el("button", { class: "sod-layer", type: "button" }, `Row ${index + 1} · ${row.columns.length} col`);
+      btn.setAttribute("aria-selected", selectedRowId === row.id ? "true" : "false");
+      btn.addEventListener("click", () => {
+        commitText();
+        selectedRowId = row.id;
+        selectedId = null;
+        selectedColumnId = null;
+        render();
+      });
+      pane.append(btn);
+    });
+    return pane;
+  }
+
+  function canvas(): HTMLElement {
+    return renderCanvas(
+      {
+        rows: tree(),
+        selectedId,
+        selectedRowId,
+        selectedColumnId,
+        person,
+        brand,
+        appearance: preview === "dark" ? "dark" : "light",
+        mobile: preview === "mobile",
+        reply: variant === "reply",
+      },
+      {
+        selectBlock: (id) => {
+          commitText();
+          selectedId = id;
+          selectedRowId = null;
+          selectedColumnId = null;
+          focusInline = true;
+          render();
+        },
+        selectRow: (id) => {
+          commitText();
+          selectedRowId = id;
+          selectedId = null;
+          selectedColumnId = null;
+          render();
+        },
+        selectColumn: (id) => {
+          commitText();
+          selectedColumnId = id;
+          selectedId = null;
+          selectedRowId = null;
+          render();
+        },
+        draftText,
+        commitText: (id, content) => {
+          draftText(id, content);
+          commitText();
+        },
+        drop: (payload, target) => applyDrop(payload, target),
+        moveBlock: (id, delta) => setTree(moveBlockBy(tree(), id, delta)),
+        shiftColumn: (id, delta) => setTree(shiftBlockColumn(tree(), id, delta)),
+        duplicate: (id) => setTree(duplicateBlock(tree(), id)),
+        remove: (id) => {
+          selectedId = null;
+          setTree(removeBlock(tree(), id));
+        },
+        resize: (rowId, widths) => setTree(setColumnWidths(tree(), rowId, widths)),
+        patchStyle: (id, patch) => {
+          const block = findBlock(tree(), id);
+          if (!block) return;
+          setTree(updateBlock(tree(), id, { style: { ...block.style, ...patch } }));
+        },
+      },
+    );
+  }
+
+  function applyDrop(payload: string, target: DropTarget): void {
+    if (payload.startsWith("palette:")) {
+      const type = payload.slice("palette:".length) as BlockType;
+      if (!PALETTE.some((item) => item.type === type)) return;
+      const block = createBlock(type);
+      selectedId = block.id;
+      setTree(placeBlock(tree(), block, target));
+      return;
+    }
+    if (payload.startsWith("block:")) {
+      const id = payload.slice("block:".length);
+      selectedId = id;
+      setTree(moveBlock(tree(), id, target));
+      return;
+    }
+    if (payload.startsWith("row:") && target.kind === "row") {
+      const id = payload.slice("row:".length);
+      const from = tree().findIndex((row) => row.id === id);
+      if (from < 0) return;
+      const to = from < target.index ? target.index - 1 : target.index;
+      selectedRowId = id;
+      setTree(moveRow(tree(), id, to));
+    }
+  }
+
+  function inspector(): HTMLElement {
+    const pane = el("div", { class: "sod-pane right" });
+    if (showChecks) {
+      const html = renderHtml(history.present, { person, brand, variant });
+      const warnings = checkDeliverability(history.present, html, brand);
+      pane.append(el("p", { class: "sod-label" }, "CHECKS"));
+      if (!warnings.length) pane.append(el("p", { class: "sod-note" }, "No warnings."));
+      for (const warning of warnings) pane.append(el("div", { class: "sod-warn" }, warning.message));
+      return pane;
+    }
+    const selected = selectedId ? findBlock(tree(), selectedId) : null;
+    const row = selectedRowId ? findRow(tree(), selectedRowId) : null;
+    const columnHit = selectedColumnId ? findColumn(tree(), selectedColumnId) : null;
+    renderInspector(pane, brand, selected, row ?? columnHit?.row ?? null, columnHit?.column ?? null, {
+      patchBlock: (id, patch) => {
+        const keys = Object.keys(patch);
+        if (keys.length === 1 && "content" in patch && typeof patch.content === "string") {
+          draftText(id, patch.content);
+          return;
+        }
+        setTree(updateBlock(tree(), id, patch));
+      },
+      commitText: () => {
+        commitText();
+      },
+      advancedOpen,
+      setAdvancedOpen: (open) => {
+        advancedOpen = open;
+      },
+      patchRow: (id, patch) => setTree(updateRow(tree(), id, patch)),
+      patchColumn: (id, patch) => setTree(updateColumn(tree(), id, patch)),
+      setPreset: (rowId, preset: WidthPreset) => setTree(setRowPreset(tree(), rowId, preset)),
+      addColumn: (rowId) => setTree(addColumn(tree(), rowId)),
+      moveRow: (rowId, delta) => {
+        const index = tree().findIndex((item) => item.id === rowId);
+        setTree(moveRow(tree(), rowId, Math.max(0, index + delta)));
+      },
+      duplicateRow: (rowId) => setTree(duplicateRow(tree(), rowId)),
+      removeRow: (rowId) => {
+        selectedRowId = null;
+        setTree(removeRow(tree(), rowId));
+      },
+    });
+    return pane;
+  }
+
+  function historyView(): HTMLElement {
+    const box = el("div", { class: "sod-history" });
+    const list = el("div", { class: "sod-pane left" });
+    list.append(el("p", { class: "sod-label" }, "HISTORY"));
+    for (const version of versions) {
+      const btn = el("button", { class: "sod-layer", type: "button" }, `${version.label} · ${version.savedAt.slice(0, 16)}`);
+      btn.addEventListener("click", () => {
+        history = createHistory(version.document);
+        showHistory = false;
+        render();
+      });
+      list.append(btn);
+    }
+    const detail = el("div", { class: "sod-canvas" });
+    const back = el("button", { class: "sod-btn", type: "button" }, "Back");
+    back.addEventListener("click", () => {
+      showHistory = false;
+      render();
+    });
+    detail.append(back);
+    box.append(list, detail);
+    return box;
+  }
+
+  const onKey = (event: KeyboardEvent) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      commitText();
+      versions = [snapshotVersion(history.present, "Saved"), ...versions];
+      options.onSave?.(serializeDocument(history.present));
+      savedNote = "Saved";
+      render();
+      return;
+    }
+    if (isTypingTarget(event.target) && !(event.ctrlKey || event.metaKey)) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && event.shiftKey) {
+      event.preventDefault();
+      commitText();
+      history = redo(history);
+      render();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      commitText();
+      history = undo(history);
+      render();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
+      event.preventDefault();
+      commitText();
+      history = redo(history);
+      render();
+      return;
+    }
+    if (isTypingTarget(event.target)) return;
+    if (event.key === "Escape") {
+      selectedId = null;
+      selectedRowId = null;
+      selectedColumnId = null;
+      render();
+      return;
+    }
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !event.altKey) {
+      const ids = tree().flatMap((row) => row.columns.flatMap((column) => column.blocks.map((block) => block.id)));
+      if (!ids.length) return;
+      event.preventDefault();
+      const index = selectedId ? ids.indexOf(selectedId) : -1;
+      const next = event.key === "ArrowDown" ? Math.min(ids.length - 1, index + 1) : Math.max(0, index <= 0 ? 0 : index - 1);
+      selectedId = ids[next] ?? ids[0] ?? null;
+      selectedRowId = null;
+      selectedColumnId = null;
+      render();
+      return;
+    }
+    if (selectedRowId && (event.key === "Delete" || event.key === "Backspace")) {
+      event.preventDefault();
+      const id = selectedRowId;
+      selectedRowId = null;
+      setTree(removeRow(tree(), id));
+      return;
+    }
+    if (selectedRowId && event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault();
+      const index = tree().findIndex((row) => row.id === selectedRowId);
+      setTree(moveRow(tree(), selectedRowId, Math.max(0, index + (event.key === "ArrowUp" ? -1 : 1))));
+      return;
+    }
+    if (selectedRowId && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      setTree(duplicateRow(tree(), selectedRowId));
+      return;
+    }
+    if (!selectedId) return;
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      const id = selectedId;
+      selectedId = null;
+      setTree(removeBlock(tree(), id));
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      setTree(duplicateBlock(tree(), selectedId));
+      return;
+    }
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault();
+      setTree(moveBlockBy(tree(), selectedId, event.key === "ArrowUp" ? -1 : 1));
+      return;
+    }
+    if (event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      setTree(shiftBlockColumn(tree(), selectedId, event.key === "ArrowLeft" ? -1 : 1));
+    }
+  };
+
+  const onResize = () => fitEditorPreviews(wrap);
+  window.addEventListener("keydown", onKey);
+  window.addEventListener("resize", onResize);
+  render();
+
+  return {
+    load(input: unknown) {
+      history = createHistory(parseDocument(input));
+      selectedId = firstBlockId(history.present.newMessage);
+      showGallery = false;
+      render();
+    },
+    save() {
+      commitText();
+      return serializeDocument(history.present);
+    },
+    renderHtml(nextVariant = variant) {
+      return renderHtml(history.present, { person, brand, variant: nextVariant });
+    },
+    destroy() {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+      root.replaceChildren();
+    },
+  };
+}
