@@ -1,7 +1,9 @@
+import { defaultDarkModeColors, resolveDarkModeColors } from "../model/darkMode.ts";
 import { mergeText } from "../model/tokens.ts";
 import type {
   Block,
   BrandKit,
+  DarkModeColors,
   LayoutColumn,
   LayoutRow,
   Person,
@@ -13,8 +15,6 @@ import { escapeHtml, safeImageSrc, safeUrl, sanitizeHtml } from "../sanitize/htm
 import { renderSocialBlock } from "./social.ts";
 
 const DARK_SURFACE = "#1C2426";
-const DARK_INK = "#F3F6F6";
-const DARK_MUTED = "#C5D0D2";
 const LIGHT_SURFACE = "#FFFFFF";
 const LOGO_PLATE = "#F4F6F6";
 const TABLE_WIDTH = 320;
@@ -25,6 +25,7 @@ type Paint = {
   appearance: RenderAppearance;
   mobile: boolean;
   variantReply: boolean;
+  darkColors: DarkModeColors;
 };
 
 function safeHex(value: string, fallback: string): string {
@@ -35,16 +36,32 @@ function safeFontStack(value: string): string {
   return /^[A-Za-z0-9 ,'-]+$/.test(value) ? value : "Arial, Helvetica, sans-serif";
 }
 
-function colorOf(brand: BrandKit, key: Block["style"]["color"], appearance: RenderAppearance): string {
+function colorOf(paint: Paint, key: Block["style"]["color"]): string {
+  if (paint.appearance === "dark") {
+    switch (key) {
+      case "primary":
+        return paint.darkColors.link;
+      case "accent":
+        return safeHex(paint.brand.accent, "#C45C26");
+      case "muted":
+        return paint.darkColors.muted;
+      case "ink":
+        return paint.darkColors.text;
+      default: {
+        const exhaustive: never = key;
+        return exhaustive;
+      }
+    }
+  }
   switch (key) {
     case "primary":
-      return appearance === "dark" ? "#7DD3C7" : safeHex(brand.primary, "#0F766E");
+      return safeHex(paint.brand.primary, "#0F766E");
     case "accent":
-      return safeHex(brand.accent, "#C45C26");
+      return safeHex(paint.brand.accent, "#C45C26");
     case "muted":
-      return appearance === "dark" ? DARK_MUTED : safeHex(brand.muted, "#4B5B60");
+      return safeHex(paint.brand.muted, "#4B5B60");
     case "ink":
-      return appearance === "dark" ? DARK_INK : safeHex(brand.ink, "#11181C");
+      return safeHex(paint.brand.ink, "#11181C");
     default: {
       const exhaustive: never = key;
       return exhaustive;
@@ -75,7 +92,7 @@ function hidden(visibility: { hideOnReply: boolean; hideOnMobile: boolean }, pai
 
 function cellStyle(block: Block, paint: Paint): string {
   return [
-    `color:${colorOf(paint.brand, block.style.color, paint.appearance)}`,
+    `color:${colorOf(paint, block.style.color)}`,
     `font-family:${fontOf(paint.brand, block.style.font)}`,
     `font-size:${block.style.fontSize}px`,
     `font-weight:${block.style.fontWeight}`,
@@ -179,14 +196,14 @@ function renderBlock(block: Block, paint: Paint): string {
       return parts.join(block.layout === "stack" ? "<br />" : escapeHtml(separator));
     }
     case "social":
-      return renderSocialBlock(block, paint.person, paint.brand, paint.appearance);
+      return renderSocialBlock(block, paint.person, paint.brand, paint.appearance, paint.darkColors);
     case "banner": {
       const label = escapeHtml(mergeText(block.label, paint.person, paint.brand) || "Learn more");
       const img = safeImageSrc(block.imageUrl || (block.mode === "image" ? paint.brand.bannerUrl : ""));
       const inner =
         block.mode === "image" && img
           ? `<img src="${escapeHtml(img)}" alt="${label}" width="${TABLE_WIDTH}" style="display:block;border:0;width:${TABLE_WIDTH}px;height:auto" />`
-          : `<span style="display:inline-block;background:${colorOf(paint.brand, block.background, paint.appearance)};color:#FFFFFF;padding:${block.padY}px ${block.padX}px;font-family:${fontOf(paint.brand, block.style.font)};font-size:${block.style.fontSize}px;font-weight:700">${label}</span>`;
+          : `<span style="display:inline-block;background:${colorOf(paint, block.background)};color:#FFFFFF;padding:${block.padY}px ${block.padX}px;font-family:${fontOf(paint.brand, block.style.font)};font-size:${block.style.fontSize}px;font-weight:700">${label}</span>`;
       return wrapLink(block.href, inner, paint);
     }
     case "legal": {
@@ -196,7 +213,7 @@ function renderBlock(block: Block, paint: Paint): string {
     }
     case "divider": {
       const width = Math.round((TABLE_WIDTH * block.widthPercent) / 100);
-      const color = colorOf(paint.brand, block.style.color, paint.appearance);
+      const color = colorOf(paint, block.style.color);
       return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="border-collapse:collapse;width:${width}px"><tr><td style="border-top:${block.thickness}px ${block.lineStyle} ${color};font-size:1px;line-height:1px;height:${block.thickness}px;width:${width}px">\u00a0</td></tr></table>`;
     }
     case "spacer":
@@ -249,6 +266,7 @@ export function renderRows(rows: LayoutRow[], options: RenderOptions): string {
     appearance: options.appearance === "dark" ? "dark" : "light",
     mobile: options.mobile === true,
     variantReply: options.variant === "reply",
+    darkColors: resolveDarkModeColors(options.darkMode ?? defaultDarkModeColors(), options.brand),
   };
   const surface = paint.appearance === "dark" ? DARK_SURFACE : LIGHT_SURFACE;
   const body = rows.map((row) => renderRow(row, paint)).join("");
@@ -259,7 +277,7 @@ export function renderRows(rows: LayoutRow[], options: RenderOptions): string {
 
 export function renderHtml(doc: SignatureDocument, options: RenderOptions): string {
   const rows = options.variant === "reply" ? doc.reply : doc.newMessage;
-  return renderRows(rows, options);
+  return renderRows(rows, { ...options, darkMode: options.darkMode ?? doc.darkMode });
 }
 
 export function renderBlocks(rows: LayoutRow[], person: Person, brand: BrandKit, appearance: RenderAppearance = "light"): string {

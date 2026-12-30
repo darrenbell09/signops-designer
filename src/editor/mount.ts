@@ -1,5 +1,6 @@
 import { checkDeliverability } from "../checks/deliverability.ts";
 import { createHistory, pushHistory, redo, snapshotVersion, undo, type HistoryState, type VersionRecord } from "../model/history.ts";
+import { defaultDarkModeColors } from "../model/darkMode.ts";
 import { findBlock, findColumn, findRow, firstBlockId } from "../model/layout.ts";
 import {
   activeTree,
@@ -26,7 +27,7 @@ import { cloneDocument, parseDocument, serializeDocument } from "../model/parse.
 import { LAYOUT_PRESETS } from "../model/presets.ts";
 import { STARTERS, blankDocument } from "../model/starters.ts";
 import { SAMPLE_BRAND, SAMPLE_PERSON } from "../model/tokens.ts";
-import type { Block, BlockType, BrandKit, DropTarget, LayoutRow, Person, RenderVariant, SignatureDocument, WidthPreset } from "../model/types.ts";
+import type { Block, BlockType, BrandKit, DarkModeColors, DropTarget, LayoutRow, Person, RenderVariant, SignatureDocument, WidthPreset } from "../model/types.ts";
 import { renderHtml, renderRows } from "../render/html.ts";
 import { renderCanvas } from "./canvas.ts";
 import { el, isTypingTarget } from "./dom.ts";
@@ -381,6 +382,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         appearance: preview === "dark" ? "dark" : "light",
         mobile: preview === "mobile",
         reply: variant === "reply",
+        darkMode: history.present.darkMode ?? defaultDarkModeColors(),
       },
       {
         selectBlock: (id) => {
@@ -484,6 +486,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       },
       patchRow: (id, patch) => setTree(updateRow(tree(), id, patch)),
       patchColumn: (id, patch) => setTree(updateColumn(tree(), id, patch)),
+      patchDarkMode: (darkMode: DarkModeColors) => {
+        commit({ ...history.present, darkMode, updatedAt: new Date().toISOString() });
+      },
       setPreset: (rowId, preset: WidthPreset) => setTree(setRowPreset(tree(), rowId, preset)),
       addColumn: (rowId) => setTree(addColumn(tree(), rowId)),
       moveRow: (rowId, delta) => {
@@ -495,7 +500,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         selectedRowId = null;
         setTree(removeRow(tree(), rowId));
       },
-    });
+    }, history.present.darkMode ?? defaultDarkModeColors());
     return pane;
   }
 

@@ -18,6 +18,7 @@ export {
 export type {
   Block,
   BrandKit,
+  DarkModeColors,
   DeliverabilityWarning,
   LayoutRow,
   Person,

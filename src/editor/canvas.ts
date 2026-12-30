@@ -1,6 +1,6 @@
 import { rowFromBlocks } from "../model/layout.ts";
 import { FIELD_TOKENS } from "../model/tokens.ts";
-import type { Block, BrandKit, DropTarget, LayoutRow, Person, RenderAppearance } from "../model/types.ts";
+import type { Block, BrandKit, DarkModeColors, DropTarget, LayoutRow, Person, RenderAppearance } from "../model/types.ts";
 import { renderRows } from "../render/html.ts";
 import { el } from "./dom.ts";
 import { icon } from "./icons.ts";
@@ -30,6 +30,7 @@ export type CanvasState = {
   appearance: RenderAppearance;
   mobile: boolean;
   reply: boolean;
+  darkMode: DarkModeColors;
 };
 
 function payloadOf(event: DragEvent): string {
@@ -252,6 +253,7 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
       variant: state.reply ? "reply" : "newMessage",
       appearance: state.appearance,
       mobile: state.mobile,
+      darkMode: state.darkMode,
     });
   }
   const mini = el("div", { class: "sod-mini", role: "toolbar", "aria-label": `${block.type} actions` });

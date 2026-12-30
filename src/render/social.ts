@@ -1,8 +1,10 @@
+import { defaultDarkModeColors, resolveDarkModeColors } from "../model/darkMode.ts";
 import { mergeText } from "../model/tokens.ts";
 import { isHttpsUrl, networkInfo } from "../model/social.ts";
 import type {
   BrandColor,
   BrandKit,
+  DarkModeColors,
   Person,
   RenderAppearance,
   SocialBlock,
@@ -10,24 +12,38 @@ import type {
 } from "../model/types.ts";
 import { escapeHtml, safeUrl } from "../sanitize/html.ts";
 
-const DARK_INK = "#F3F6F6";
-const DARK_MUTED = "#C5D0D2";
 const DARK_BRANDS = new Set(["x", "github", "tiktok", "threads"]);
 
 function safeHex(value: string, fallback: string): string {
   return /^#[0-9A-Fa-f]{6}$/.test(value) ? value : fallback;
 }
 
-function colorOf(brand: BrandKit, key: BrandColor, appearance: RenderAppearance): string {
+function colorOf(brand: BrandKit, key: BrandColor, appearance: RenderAppearance, darkColors: DarkModeColors): string {
+  if (appearance === "dark") {
+    switch (key) {
+      case "primary":
+        return darkColors.link;
+      case "accent":
+        return safeHex(brand.accent, "#C45C26");
+      case "muted":
+        return darkColors.muted;
+      case "ink":
+        return darkColors.icon;
+      default: {
+        const exhaustive: never = key;
+        return exhaustive;
+      }
+    }
+  }
   switch (key) {
     case "primary":
       return safeHex(brand.primary, "#0F766E");
     case "accent":
       return safeHex(brand.accent, "#C45C26");
     case "muted":
-      return appearance === "dark" ? DARK_MUTED : safeHex(brand.muted, "#4B5B60");
+      return safeHex(brand.muted, "#4B5B60");
     case "ink":
-      return appearance === "dark" ? DARK_INK : safeHex(brand.ink, "#11181C");
+      return safeHex(brand.ink, "#11181C");
     default: {
       const exhaustive: never = key;
       return exhaustive;
@@ -71,8 +87,9 @@ export function renderSocialBlock(
   person: Person,
   brand: BrandKit,
   appearance: RenderAppearance,
+  darkMode: DarkModeColors = defaultDarkModeColors(),
 ): string {
-  const fill = colorOf(brand, block.color, appearance);
+  const fill = colorOf(brand, block.color, appearance, resolveDarkModeColors(darkMode, brand));
   const items = block.networks
     .map((item) => {
       const href = resolveSocialHref(item, person, brand);
