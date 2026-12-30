@@ -91,6 +91,18 @@ test("dark render uses auto defaults and document overrides", () => {
   assert.match(linkedHtml, /color:#9AD7CF/);
 });
 
+test("dark banner keeps the brand fill and mid-contrast label", () => {
+  const { html } = renderSignature({
+    document: starterById("promo"),
+    person: SAMPLE_PERSON,
+    brand: SAMPLE_BRAND,
+    appearance: "dark",
+  });
+  assert.match(html, new RegExp(`background:${SAMPLE_BRAND.primary}`, "i"));
+  assert.match(html, /color:#F2F4F7/);
+  assert.doesNotMatch(html, /color:#FFFFFF/);
+});
+
 test("dark social badge fill keeps a dark fill so white icons stay readable", () => {
   const document = starterById("classic");
   const block = document.newMessage.flatMap((row) => row.columns.flatMap((column) => column.blocks)).find((item) => item.type === "social");

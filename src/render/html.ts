@@ -203,7 +203,7 @@ function renderBlock(block: Block, paint: Paint): string {
       const inner =
         block.mode === "image" && img
           ? `<img src="${escapeHtml(img)}" alt="${label}" width="${TABLE_WIDTH}" style="display:block;border:0;width:${TABLE_WIDTH}px;height:auto" />`
-          : `<span style="display:inline-block;background:${colorOf(paint, block.background)};color:#FFFFFF;padding:${block.padY}px ${block.padX}px;font-family:${fontOf(paint.brand, block.style.font)};font-size:${block.style.fontSize}px;font-weight:700">${label}</span>`;
+          : `<span style="display:inline-block;background:${colorOf({ ...paint, appearance: "light" }, block.background)};color:#F2F4F7;padding:${block.padY}px ${block.padX}px;font-family:${fontOf(paint.brand, block.style.font)};font-size:${block.style.fontSize}px;font-weight:700">${label}</span>`;
       return wrapLink(block.href, inner, paint);
     }
     case "legal": {
