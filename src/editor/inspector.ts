@@ -1,12 +1,15 @@
+import { defaultDarkModeColors } from "../model/darkMode.ts";
 import { FIELD_TOKENS } from "../model/tokens.ts";
 import type {
   Block,
   BrandColor,
   BrandKit,
+  DarkModeColors,
   LayoutColumn,
   LayoutRow,
   WidthPreset,
 } from "../model/types.ts";
+import { renderDarkModeInspector } from "./darkModeInspector.ts";
 import { el } from "./dom.ts";
 import { renderSocialInspector } from "./socialInspector.ts";
 
@@ -22,6 +25,7 @@ export type InspectorActions = {
   moveRow: (rowId: string, delta: number) => void;
   duplicateRow: (rowId: string) => void;
   removeRow: (rowId: string) => void;
+  patchDarkMode?: (patch: DarkModeColors) => void;
 };
 
 function field(label: string, control: HTMLElement): HTMLElement {
@@ -108,6 +112,7 @@ export function renderInspector(
   row: LayoutRow | null,
   column: LayoutColumn | null,
   actions: InspectorActions,
+  darkMode: DarkModeColors = defaultDarkModeColors(),
 ): void {
   if (selected) {
     pane.append(el("p", { class: "sod-label" }, `INSPECTOR · ${selected.type.toUpperCase()}`));
@@ -131,6 +136,7 @@ export function renderInspector(
   }
   pane.append(el("p", { class: "sod-label" }, "INSPECTOR"));
   pane.append(el("p", { class: "sod-note" }, "Select a block, column, or row to edit it."));
+  renderDarkModeInspector(pane, brand, darkMode, actions.patchDarkMode);
 }
 
 function rowControls(pane: HTMLElement, row: LayoutRow, actions: InspectorActions): void {

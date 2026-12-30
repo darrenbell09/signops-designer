@@ -30,7 +30,7 @@ test("dark appearance remaps the signature surface and ink", () => {
     appearance: "dark",
   });
   assert.match(html, /background:#1C2426/);
-  assert.match(html, /color:#F3F6F6/);
+  assert.match(html, /color:#E8EEF2/);
   assert.doesNotMatch(html, /background:#FFFFFF/);
 });
 

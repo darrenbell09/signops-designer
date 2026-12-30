@@ -1,8 +1,10 @@
+import { defaultDarkModeColors, resolveDarkModeColors } from "../model/darkMode.ts";
 import { mergeText } from "../model/tokens.ts";
 import { isHttpsUrl, networkInfo } from "../model/social.ts";
 import type {
   BrandColor,
   BrandKit,
+  DarkModeColors,
   Person,
   RenderAppearance,
   SocialBlock,
@@ -10,24 +12,71 @@ import type {
 } from "../model/types.ts";
 import { escapeHtml, safeUrl } from "../sanitize/html.ts";
 
-const DARK_INK = "#F3F6F6";
-const DARK_MUTED = "#C5D0D2";
 const DARK_BRANDS = new Set(["x", "github", "tiktok", "threads"]);
 
 function safeHex(value: string, fallback: string): string {
   return /^#[0-9A-Fa-f]{6}$/.test(value) ? value : fallback;
 }
 
-function colorOf(brand: BrandKit, key: BrandColor, appearance: RenderAppearance): string {
+function luma(hex: string): number {
+  const raw = hex.slice(1);
+  const r = Number.parseInt(raw.slice(0, 2), 16);
+  const g = Number.parseInt(raw.slice(2, 4), 16);
+  const b = Number.parseInt(raw.slice(4, 6), 16);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function lightFill(brand: BrandKit, key: BrandColor): string {
   switch (key) {
     case "primary":
       return safeHex(brand.primary, "#0F766E");
     case "accent":
       return safeHex(brand.accent, "#C45C26");
     case "muted":
-      return appearance === "dark" ? DARK_MUTED : safeHex(brand.muted, "#4B5B60");
+      return safeHex(brand.muted, "#4B5B60");
     case "ink":
-      return appearance === "dark" ? DARK_INK : safeHex(brand.ink, "#11181C");
+      return safeHex(brand.ink, "#11181C");
+    default: {
+      const exhaustive: never = key;
+      return exhaustive;
+    }
+  }
+}
+
+function colorOf(brand: BrandKit, key: BrandColor, appearance: RenderAppearance, darkColors: DarkModeColors, badge: boolean): string {
+  if (appearance === "dark" && badge) {
+    // White badge glyphs disappear on the light auto icon tint. Use a custom icon
+    // color only when it is dark enough; otherwise keep the light-mode fill.
+    const icon = safeHex(darkColors.icon, "");
+    if (icon && luma(icon) <= 140) return icon;
+    const fill = lightFill(brand, key);
+    return luma(fill) <= 160 ? fill : "#344054";
+  }
+  if (appearance === "dark") {
+    switch (key) {
+      case "primary":
+        return darkColors.link;
+      case "accent":
+        return safeHex(brand.accent, "#C45C26");
+      case "muted":
+        return darkColors.muted;
+      case "ink":
+        return darkColors.icon;
+      default: {
+        const exhaustive: never = key;
+        return exhaustive;
+      }
+    }
+  }
+  switch (key) {
+    case "primary":
+      return safeHex(brand.primary, "#0F766E");
+    case "accent":
+      return safeHex(brand.accent, "#C45C26");
+    case "muted":
+      return safeHex(brand.muted, "#4B5B60");
+    case "ink":
+      return safeHex(brand.ink, "#11181C");
     default: {
       const exhaustive: never = key;
       return exhaustive;
@@ -71,8 +120,10 @@ export function renderSocialBlock(
   person: Person,
   brand: BrandKit,
   appearance: RenderAppearance,
+  darkMode: DarkModeColors = defaultDarkModeColors(),
 ): string {
-  const fill = colorOf(brand, block.color, appearance);
+  const badgeStyle = block.iconStyle === "badge-circle" || block.iconStyle === "badge-square";
+  const fill = colorOf(brand, block.color, appearance, resolveDarkModeColors(darkMode, brand), badgeStyle);
   const items = block.networks
     .map((item) => {
       const href = resolveSocialHref(item, person, brand);
@@ -80,7 +131,7 @@ export function renderSocialBlock(
       if (!url) return "";
       const label = networkInfo(item.network).label;
       const src = socialIconSrc(item, block, appearance);
-      const badge = block.iconStyle === "badge-circle" || block.iconStyle === "badge-square";
+      const badge = badgeStyle;
       const iconSize = badge ? Math.max(10, Math.round(block.size * 0.62)) : block.size;
       const image = `<img src="${escapeHtml(src)}" alt="${escapeHtml(label)}" width="${iconSize}" height="${iconSize}" style="display:block;border:0;width:${iconSize}px;height:${iconSize}px" />`;
       const radius = block.iconStyle === "badge-circle" ? "border-radius:50%;" : "";

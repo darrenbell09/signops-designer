@@ -169,11 +169,19 @@ export type LayoutRow = {
   visibility: Visibility;
 };
 
+export type DarkModeColors = {
+  text: string;
+  muted: string;
+  link: string;
+  icon: string;
+};
+
 export type SignatureDocument = {
   schemaVersion: typeof SCHEMA_VERSION;
   id: string;
   name: string;
   brandKitId: string;
+  darkMode: DarkModeColors;
   newMessage: LayoutRow[];
   reply: LayoutRow[];
   updatedAt: string;
@@ -236,6 +244,7 @@ export type RenderOptions = {
   variant: RenderVariant;
   appearance?: RenderAppearance;
   mobile?: boolean;
+  darkMode?: DarkModeColors;
 };
 
 export type DeliverabilityWarning = {

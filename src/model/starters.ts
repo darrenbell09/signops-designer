@@ -1,3 +1,4 @@
+import { defaultDarkModeColors } from "./darkMode.ts";
 import { newId } from "./ids.ts";
 import { createColumn, createRow, rowFromBlocks } from "./layout.ts";
 import { createBlock } from "./ops.ts";
@@ -74,6 +75,7 @@ function doc(id: string, name: string, newMessage: LayoutRow[], reply: LayoutRow
     id,
     name,
     brandKitId: "brightharbor",
+    darkMode: defaultDarkModeColors(),
     newMessage,
     reply,
     updatedAt: "2026-12-29T00:00:00.000Z",

@@ -1,3 +1,4 @@
+import { defaultDarkModeColors, safeHex } from "./darkMode.ts";
 import { newId } from "./ids.ts";
 import { createColumn, createRow, normalizeWidths } from "./layout.ts";
 import { migrateLegacyTree } from "./migrate.ts";
@@ -23,6 +24,7 @@ import {
   type Block,
   type BlockStyle,
   type BoxSpacing,
+  type DarkModeColors,
   type LayoutColumn,
   type LayoutRow,
   type SignatureDocument,
@@ -235,6 +237,18 @@ function parseRows(value: unknown, label: string, legacy: boolean): LayoutRow[] 
   return value.map(parseRow);
 }
 
+function parseDarkMode(value: unknown): DarkModeColors {
+  if (value === undefined || value === null) return defaultDarkModeColors();
+  if (typeof value !== "object" || Array.isArray(value)) return defaultDarkModeColors();
+  const raw = value as Record<string, unknown>;
+  return {
+    text: safeHex(raw.text),
+    muted: safeHex(raw.muted),
+    link: safeHex(raw.link),
+    icon: safeHex(raw.icon),
+  };
+}
+
 export function parseDocument(value: unknown): SignatureDocument {
   let raw: unknown = value;
   if (typeof value === "string") {
@@ -255,6 +269,7 @@ export function parseDocument(value: unknown): SignatureDocument {
     id: asString(doc.id) || newId("sig"),
     name: asString(doc.name, "Untitled signature"),
     brandKitId: asString(doc.brandKitId, "brightharbor"),
+    darkMode: parseDarkMode(doc.darkMode),
     newMessage: parseRows(doc.newMessage, "newMessage", legacy),
     reply: parseRows(doc.reply, "reply", legacy),
     updatedAt: asString(doc.updatedAt, new Date().toISOString()),
