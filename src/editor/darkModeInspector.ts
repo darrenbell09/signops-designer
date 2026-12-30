@@ -40,7 +40,7 @@ export function renderDarkModeInspector(
 ): void {
   const resolved = resolveDarkModeColors(darkMode, brand);
   pane.append(el("p", { class: "sod-label" }, "DARK MODE COLORS"));
-  pane.append(el("p", { class: "sod-note" }, "Used when the reader prefers a dark theme. Empty fields use auto defaults from the brand."));
+  pane.append(el("p", { class: "sod-note" }, "Used when the reader prefers a dark theme. Empty fields use auto defaults from the brand. Icon color recolors badge fills only when it is dark enough for white icons."));
   const patch = (partial: Partial<DarkModeColors>) => {
     patchDarkMode?.({ ...darkMode, ...partial });
   };

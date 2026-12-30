@@ -91,18 +91,26 @@ test("dark render uses auto defaults and document overrides", () => {
   assert.match(linkedHtml, /color:#9AD7CF/);
 });
 
-test("dark social badge fill uses the resolved icon color", () => {
+test("dark social badge fill keeps a dark fill so white icons stay readable", () => {
   const document = starterById("classic");
   const block = document.newMessage.flatMap((row) => row.columns.flatMap((column) => column.blocks)).find((item) => item.type === "social");
   assert.ok(block && block.type === "social");
   block.iconStyle = "badge-square";
   block.color = "ink";
   document.darkMode = { text: "#DDE4EA", muted: "", link: "", icon: "#F0F4F6" };
-  const { html } = renderSignature({
+  const light = renderSignature({
     document,
     person: SAMPLE_PERSON,
     brand: SAMPLE_BRAND,
     appearance: "dark",
-  });
-  assert.match(html, /background:#F0F4F6/);
+  }).html;
+  assert.doesNotMatch(light, /background:#F0F4F6/);
+  document.darkMode = { text: "", muted: "", link: "", icon: "#1C2426" };
+  const darkIcon = renderSignature({
+    document,
+    person: SAMPLE_PERSON,
+    brand: SAMPLE_BRAND,
+    appearance: "dark",
+  }).html;
+  assert.match(darkIcon, /background:#1C2426/);
 });
