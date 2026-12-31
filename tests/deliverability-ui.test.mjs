@@ -8,6 +8,8 @@ describe("deliverability panel and dark-logo badge", () => {
     assert.match(panel, /Deliverability check/);
     assert.match(panel, /sod-deliverability-count/);
     assert.match(panel, /Use light logo variant/);
+    assert.match(panel, /\$\{warnings\.length\} warning/);
+    assert.doesNotMatch(panel, /• \$\{warnings\.length\}/);
     assert.match(panel, /dark_logo_dark_mode/);
   });
 

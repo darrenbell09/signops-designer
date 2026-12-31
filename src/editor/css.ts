@@ -87,6 +87,9 @@ export const DESIGNER_CSS = `
 .sod-block:hover .sod-block-body{background:rgba(18,23,21,.03)}
 .sod-block.selected{align-items:start}
 .sod-block.selected > .sod-block-body{box-shadow:0 0 0 2px var(--so-accent);background:#fff}
+.sod-mail.dark .sod-block.selected > .sod-block-body{background:#1C2426}
+.sod-mail.dark .sod-block:hover .sod-block-body{background:rgba(255,255,255,.04)}
+.sod-mail.dark .sod-inline{background:#1C2426;color:#F3F6F6}
 .sod-block.sod-media > .sod-block-body{width:max-content;max-width:100%;justify-self:start;overflow:visible}
 .sod-block.sod-media > .sod-block-body img{max-width:100%}
 /* Logo hugs the mark. Photo keeps its square size (default 64–72px) so initials never collapse. */

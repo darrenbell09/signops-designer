@@ -227,9 +227,23 @@ function renderBlock(block: Block, paint: Paint): string {
   }
 }
 
-function boxCss(background: string, borderWidth: number, borderColor: string, padding: number, margin: number): string {
+function paintBackground(background: string, paint: Paint): string {
+  if (!background || paint.appearance !== "dark") return background;
+  const hex = background.trim().toUpperCase();
+  if (!/^#[0-9A-F]{6}$/.test(hex)) return background;
+  const n = Number.parseInt(hex.slice(1), 16);
+  const r = n >> 16;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  // Light row and column fills become the dark surface. The logo plate is painted separately.
+  if ((r * 299 + g * 587 + b * 114) / 1000 >= 200) return DARK_SURFACE;
+  return background;
+}
+
+function boxCss(background: string, borderWidth: number, borderColor: string, padding: number, margin: number, paint: Paint): string {
   const parts = [`padding:${padding}px`, `margin:${margin}px`];
-  if (background) parts.push(`background:${background}`);
+  const fill = paintBackground(background, paint);
+  if (fill) parts.push(`background:${fill}`);
   if (borderWidth > 0 && borderColor) parts.push(`border:${borderWidth}px solid ${borderColor}`);
   return parts.join(";");
 }
@@ -240,7 +254,7 @@ function renderColumn(column: LayoutColumn, paint: Paint, widthPx: number): stri
     .map((html, index) => `<tr><td style="padding-top:${index === 0 ? 0 : 2}px">${html}</td></tr>`)
     .join("");
   const table = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${widthPx}" style="border-collapse:collapse;width:${widthPx}px">${inner}</table>`;
-  return `<td width="${widthPx}" valign="${column.valign}" style="width:${widthPx}px;${boxCss(column.background, column.borderWidth, column.borderColor, column.spacing.padding, column.spacing.margin)}">${table}</td>`;
+  return `<td width="${widthPx}" valign="${column.valign}" style="width:${widthPx}px;${boxCss(column.background, column.borderWidth, column.borderColor, column.spacing.padding, column.spacing.margin, paint)}">${table}</td>`;
 }
 
 function renderRow(row: LayoutRow, paint: Paint): string {
@@ -258,7 +272,7 @@ function renderRow(row: LayoutRow, paint: Paint): string {
       cells.push(`<td width="${row.gap}" style="width:${row.gap}px;font-size:0;line-height:0">\u00a0</td>`);
     }
   });
-  return `<tr><td valign="${row.valign}" style="${boxCss(row.background, row.borderWidth, row.borderColor, row.spacing.padding, row.spacing.margin)}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${TABLE_WIDTH}" style="border-collapse:collapse;width:${TABLE_WIDTH}px"><tr>${cells.join("")}</tr></table></td></tr>`;
+  return `<tr><td valign="${row.valign}" style="${boxCss(row.background, row.borderWidth, row.borderColor, row.spacing.padding, row.spacing.margin, paint)}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${TABLE_WIDTH}" style="border-collapse:collapse;width:${TABLE_WIDTH}px"><tr>${cells.join("")}</tr></table></td></tr>`;
 }
 
 export function renderRows(rows: LayoutRow[], options: RenderOptions): string {

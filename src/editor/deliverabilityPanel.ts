@@ -31,7 +31,7 @@ export function renderDeliverabilityPanel(
   const summary = document.createElement("summary");
   summary.append(document.createTextNode("Deliverability check"));
   if (warnings.length) {
-    summary.append(el("span", { class: "sod-deliverability-count" }, `• ${warnings.length} warning${warnings.length === 1 ? "" : "s"}`));
+    summary.append(el("span", { class: "sod-deliverability-count" }, `${warnings.length} warning${warnings.length === 1 ? "" : "s"}`));
   }
   pane.append(summary);
   const body = el("div", { class: "sod-deliverability-body" });
