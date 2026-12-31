@@ -13,7 +13,7 @@ test("brand kit values cannot break out of style attributes", () => {
   const brand = {
     ...SAMPLE_BRAND,
     fontStack: 'Arial"><a href="https://evil.example/phish">click</a><span style="font-family:Arial',
-    primary: '#0F766E"><img src="https://evil.example/x.png"',
+    primary: '#0B3D2E"><img src="https://evil.example/x.png"',
   };
   const { html } = renderSignature({
     document: starterById("promo"),

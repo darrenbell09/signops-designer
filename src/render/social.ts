@@ -29,13 +29,13 @@ function luma(hex: string): number {
 function lightFill(brand: BrandKit, key: BrandColor): string {
   switch (key) {
     case "primary":
-      return safeHex(brand.primary, "#0F766E");
+      return safeHex(brand.primary, "#0B3D2E");
     case "accent":
       return safeHex(brand.accent, "#C45C26");
     case "muted":
       return safeHex(brand.muted, "#4B5B60");
     case "ink":
-      return safeHex(brand.ink, "#11181C");
+      return safeHex(brand.ink, "#121715");
     default: {
       const exhaustive: never = key;
       return exhaustive;
@@ -70,13 +70,13 @@ function colorOf(brand: BrandKit, key: BrandColor, appearance: RenderAppearance,
   }
   switch (key) {
     case "primary":
-      return safeHex(brand.primary, "#0F766E");
+      return safeHex(brand.primary, "#0B3D2E");
     case "accent":
       return safeHex(brand.accent, "#C45C26");
     case "muted":
       return safeHex(brand.muted, "#4B5B60");
     case "ink":
-      return safeHex(brand.ink, "#11181C");
+      return safeHex(brand.ink, "#121715");
     default: {
       const exhaustive: never = key;
       return exhaustive;

@@ -74,7 +74,7 @@ test("dark preview lightens the name and website mark", () => {
     brand: SAMPLE_BRAND,
     appearance: "dark",
   });
-  assert.match(html, /color:#78B2AE/i);
+  assert.match(html, /color:#B8C7C2/i);
   assert.match(html, /assets\/social\/white\/website\.png/);
 });
 

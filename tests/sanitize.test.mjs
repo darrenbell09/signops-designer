@@ -44,7 +44,7 @@ test("sanitizer keeps a same-origin sample logo and drops parent paths", () => {
 
 test("sanitizer keeps safe signature markup", () => {
   const clean = sanitizeHtml(
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td style="color:#11181C;font-size:13px"><a href="https://brightharbor.example" target="_blank" rel="noopener noreferrer">Site</a></td></tr></table>`,
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td style="color:#121715;font-size:13px"><a href="https://brightharbor.example" target="_blank" rel="noopener noreferrer">Site</a></td></tr></table>`,
   );
   assert.match(clean, /<table/);
   assert.match(clean, /https:\/\/brightharbor.example/);
