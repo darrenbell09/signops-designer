@@ -21,6 +21,11 @@ describe("designer blocks chrome", () => {
     assert.match(css, /\.sod-insert\{/);
     assert.match(css, /\.sod-root\.sod-dragging \.sod-insert\.is-over/);
     assert.doesNotMatch(css, /\.sod-drop-hint/);
+    assert.match(css, /\.sod-layout-row:hover > \.sod-row-handle/);
+    assert.doesNotMatch(css, /\.sod-layout-row\.selected > \.sod-row-handle/);
+    assert.match(css, /\.sod-block\.sod-media > \.sod-block-body\{width:max-content/);
+    const canvas = readFileSync(new URL("../src/editor/canvas.ts", import.meta.url), "utf8");
+    assert.match(canvas, /sod-media/);
   });
 
   it("keeps column moves in the inspector, not the canvas chrome", () => {

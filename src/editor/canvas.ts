@@ -193,11 +193,13 @@ function divider(row: LayoutRow, index: number, cols: HTMLElement, actions: Canv
 function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): HTMLElement {
   const selected = state.selectedId === block.id;
   const editing = selected && (block.type === "text" || block.type === "legal");
+  const media = block.type === "logo" || block.type === "photo";
   const card = el("div", {
-    class: `sod-block${selected ? " selected" : ""}`,
+    class: `sod-block${selected ? " selected" : ""}${media ? " sod-media" : ""}`,
     draggable: editing ? "false" : "true",
     tabindex: "0",
     "data-block": block.id,
+    "data-type": block.type,
   });
   card.addEventListener("dragstart", (event) => {
     event.dataTransfer?.setData("text/plain", `block:${block.id}`);
