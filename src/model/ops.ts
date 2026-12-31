@@ -34,7 +34,7 @@ export function createBlock(type: BlockType): Block {
     case "logo":
       return { ...base, type, width: 52, href: "{{website_url}}", source: "brand", src: "", radius: 0, alt: "" };
     case "photo":
-      return { ...base, type, size: 64, source: "person", src: "", radius: 0, alt: "", href: "" };
+      return { ...base, type, size: 72, source: "person", src: "", radius: 0, alt: "", href: "" };
     case "text":
       return { ...base, type, style: defaultStyle({ bold: true, fontSize: 15 }), content: "{{display_name}}" };
     case "contact":

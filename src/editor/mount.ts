@@ -51,6 +51,8 @@ export type DesignerOptions = {
   startInGallery?: boolean;
   onSave?: (json: string) => void;
   onClose?: () => void;
+  /** Optional host chrome appended at the end of the designer top bar (rebuilt each render). */
+  topEnd?: () => HTMLElement;
 };
 
 export type DesignerHandle = {
@@ -224,6 +226,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     actions.append(modeTrack, undoBtn, redoBtn);
     if (savedNote) actions.append(el("span", { class: "sod-save-note", role: "status" }, savedNote));
     actions.append(historyBtn, sendTest, saveBtn);
+    if (options.topEnd) actions.append(options.topEnd());
     bar.append(titleWrap, actions);
     return bar;
   }

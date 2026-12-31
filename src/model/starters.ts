@@ -104,7 +104,7 @@ export const STARTERS: { id: string; name: string; blurb: string; document: Sign
     document: doc("starter-classic", "Classic details", [
       stack([logo("c_logo")]),
       split(
-        [photo("c_photo", 68)],
+        [photo("c_photo", 72)],
         [
           text("c_name", "{{display_name}}", { bold: true, fontSize: 18, color: "primary", paddingY: 0 }),
           text("c_title", "{{job_title}} · {{department}}", { color: "muted", fontSize: 13, paddingY: 2 }),

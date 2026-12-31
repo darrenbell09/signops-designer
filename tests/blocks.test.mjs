@@ -24,10 +24,27 @@ describe("designer blocks chrome", () => {
     assert.match(css, /\.sod-layout-row:hover > \.sod-row-handle/);
     assert.doesNotMatch(css, /\.sod-layout-row\.selected > \.sod-row-handle/);
     assert.match(css, /\.sod-block\.sod-media > \.sod-block-body\{width:max-content/);
+    assert.match(css, /\[data-type="logo"\]\.sod-media/);
+    assert.match(css, /\[data-type="photo"\]\.sod-media[^}]*min-width:72px/);
+    assert.doesNotMatch(css, /\.sod-block\.sod-media > \.sod-block-body td\{width:auto!important\}/);
     const canvas = readFileSync(new URL("../src/editor/canvas.ts", import.meta.url), "utf8");
     assert.match(canvas, /sod-media/);
     assert.match(canvas, /Add logo/);
     assert.match(canvas, /#assets/);
+  });
+
+  it("keeps photo initials at a 72px square while logo selection still hugs", () => {
+    const html = readFileSync(new URL("../src/render/html.ts", import.meta.url), "utf8");
+    assert.match(html, /case "photo":/);
+    assert.match(html, /width="\$\{block\.size\}"/);
+    assert.match(html, /height="\$\{block\.size\}"/);
+    const ops = readFileSync(new URL("../src/model/ops.ts", import.meta.url), "utf8");
+    assert.match(ops, /type, size: 72,/);
+    const starters = readFileSync(new URL("../src/model/starters.ts", import.meta.url), "utf8");
+    assert.match(starters, /photo\("c_photo", 72\)/);
+    const css = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
+    assert.match(css, /\[data-type="photo"\]\.sod-media > \.sod-block-body td\{[^}]*min-width:72px/);
+    assert.match(css, /\[data-type="logo"\]\.sod-media > \.sod-block-body td\{width:auto!important\}/);
   });
 
   it("keeps column moves in the inspector, not the canvas chrome", () => {
