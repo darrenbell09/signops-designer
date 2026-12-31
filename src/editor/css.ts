@@ -91,6 +91,7 @@ export const DESIGNER_CSS = `
 .sod-block.sod-media > .sod-block-body table{width:max-content!important;max-width:100%}
 .sod-block.sod-media > .sod-block-body td{width:auto!important}
 .sod-block.sod-media > .sod-block-body img{max-width:100%}
+.sod-add-logo{display:inline-flex;align-items:center;justify-content:center;min-width:88px;min-height:36px;padding:0 10px;border-radius:var(--so-radius-md);color:var(--so-accent);font:600 12px var(--so-font);text-decoration:none;box-shadow:inset 0 0 0 1px var(--so-line-strong);background:#fff}
 .sod-block.dragging{opacity:.45}
 .sod-beside{border-radius:var(--so-radius-sm);min-height:100%;opacity:0;transition:opacity var(--sod-ease),background var(--sod-ease)}
 .sod-block:hover > .sod-beside,.sod-root.sod-dragging .sod-beside{opacity:1}

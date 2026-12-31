@@ -26,6 +26,8 @@ describe("designer blocks chrome", () => {
     assert.match(css, /\.sod-block\.sod-media > \.sod-block-body\{width:max-content/);
     const canvas = readFileSync(new URL("../src/editor/canvas.ts", import.meta.url), "utf8");
     assert.match(canvas, /sod-media/);
+    assert.match(canvas, /Add logo/);
+    assert.match(canvas, /#assets/);
   });
 
   it("keeps column moves in the inspector, not the canvas chrome", () => {

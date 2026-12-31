@@ -218,7 +218,7 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
   card.addEventListener("click", (event) => {
     event.stopPropagation();
     const target = event.target;
-    if (target instanceof HTMLElement && target.closest("a")) event.preventDefault();
+    if (target instanceof HTMLElement && target.closest("a") && !target.closest(".sod-add-logo")) event.preventDefault();
     if (selected) return;
     actions.selectBlock(block.id);
   });
@@ -238,7 +238,11 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
     card.append(el("span", { class: "sod-block-tag", "aria-hidden": "true" }, tag));
   }
   const body = el("div", { class: "sod-block-body" });
-  if (editing) {
+  if (block.type === "logo" && !state.brand.logoUrl) {
+    const add = el("a", { class: "sod-add-logo", href: "#assets" }, "Add logo");
+    add.addEventListener("click", (event) => event.stopPropagation());
+    body.append(add);
+  } else if (editing) {
     const edit = el("div", { class: "sod-inline", contenteditable: "true", role: "textbox", "aria-label": "Edit text" });
     edit.textContent = block.content;
     const publish = () => actions.draftText(block.id, edit.textContent ?? "");
