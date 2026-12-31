@@ -2,7 +2,6 @@ import { defaultDarkModeColors } from "../model/darkMode.ts";
 import { FIELD_TOKENS } from "../model/tokens.ts";
 import type {
   Block,
-  BrandColor,
   BrandKit,
   DarkModeColors,
   FieldToken,
@@ -10,6 +9,7 @@ import type {
   LayoutRow,
   WidthPreset,
 } from "../model/types.ts";
+import { colorPicker } from "./colorPicker.ts";
 import { renderDarkModeInspector } from "./darkModeInspector.ts";
 import { el } from "./dom.ts";
 import { renderSocialInspector } from "./socialInspector.ts";
@@ -79,30 +79,6 @@ function check(label: string, checked: boolean, onChange: (value: boolean) => vo
   input.addEventListener("change", () => onChange(input.checked));
   wrap.append(input, document.createTextNode(label));
   return wrap;
-}
-
-function swatches(brand: BrandKit, current: BrandColor, onPick: (value: BrandColor) => void): HTMLElement {
-  const group = el("div", { class: "sod-swatches", role: "group", "aria-label": "Brand kit color" });
-  const colors: Record<BrandColor, string> = { primary: brand.primary, accent: brand.accent, ink: brand.ink, muted: brand.muted };
-  for (const value of ["primary", "accent", "ink", "muted"] as const) {
-    const btn = el("button", { class: "sod-swatch", type: "button", "aria-label": value, "aria-pressed": current === value ? "true" : "false" });
-    // SVG fill attribute (not a CSS style attribute) keeps CSP style-src strict for chrome.
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 22 22");
-    svg.setAttribute("width", "18");
-    svg.setAttribute("height", "18");
-    svg.setAttribute("aria-hidden", "true");
-    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    circle.setAttribute("cx", "11");
-    circle.setAttribute("cy", "11");
-    circle.setAttribute("r", "10");
-    circle.setAttribute("fill", colors[value]);
-    svg.append(circle);
-    btn.append(svg);
-    btn.addEventListener("click", () => onPick(value));
-    group.append(btn);
-  }
-  return group;
 }
 
 function spacingPreset(padding: number, onPick: (padding: number) => void): HTMLElement {
@@ -335,7 +311,7 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
       body.append(field("Text style", textStylePresets(selected.style, (style) => patchStyle(style))));
     }
     if (selected.type !== "social" && selected.type !== "logo" && selected.type !== "photo") {
-      body.append(field("Color (Brand kit)", swatches(brand, selected.style.color, (color) => patchStyle({ color }))));
+      body.append(field("Color (Brand kit)", colorPicker(brand, selected.style.color, (color) => patchStyle({ color }))));
       body.append(field("Spacing", spacingPreset(selected.spacing.padding, (padding) => {
         actions.patchBlock(selected.id, { spacing: { ...selected.spacing, padding } });
       })));
@@ -387,7 +363,11 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
       body.append(slider("Icon spacing", selected.iconGap, 0, 16, (iconGap) => actions.patchBlock(selected.id, { iconGap })));
     }
     if (selected.type === "banner") {
-      body.append(field("Button color", swatches(brand, selected.background, (background) => actions.patchBlock(selected.id, { background }))));
+      body.append(field("Button color", colorPicker(brand, selected.background, (background) => {
+        if (background === "primary" || background === "accent" || background === "ink" || background === "muted") {
+          actions.patchBlock(selected.id, { background });
+        }
+      }, false)));
       body.append(slider("Pad X", selected.padX, 4, 24, (padX) => actions.patchBlock(selected.id, { padX })));
       body.append(slider("Pad Y", selected.padY, 2, 20, (padY) => actions.patchBlock(selected.id, { padY })));
     }

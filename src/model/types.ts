@@ -2,6 +2,10 @@ export const SCHEMA_VERSION = 2 as const;
 export const LEGACY_SCHEMA_VERSION = 1 as const;
 
 export type BrandColor = "primary" | "accent" | "ink" | "muted";
+/** Validated `#RRGGBB` colour. */
+export type HexColor = `#${string}`;
+/** Brand kit token, or a validated `#RRGGBB` hex for text/legal/contact colour. */
+export type StyleColor = BrandColor | HexColor;
 export type BrandFont = "brand" | "arial" | "georgia";
 export type Align = "left" | "center" | "right";
 export type VAlign = "top" | "middle" | "bottom";
@@ -32,7 +36,7 @@ export type LabelStyle = "none" | "short" | "full";
 export type WidthPreset = "1" | "1:1" | "1:2" | "2:1" | "1:1:1" | "1:1:1:1";
 
 export type BlockStyle = {
-  color: BrandColor;
+  color: StyleColor;
   font: BrandFont;
   fontSize: number;
   fontWeight: number;

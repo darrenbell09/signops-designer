@@ -11,6 +11,7 @@ import {
   isAlign,
   isBrandColor,
   isBrandFont,
+  isStyleColor,
   isImageSource,
   isLabelStyle,
   isLineStyle,
@@ -55,7 +56,7 @@ function parseStyle(value: unknown): BlockStyle {
   const bold = raw.bold === true;
   const fontWeight = clampInt(raw.fontWeight, 400, 700, bold ? 700 : 400);
   return {
-    color: isBrandColor(raw.color) ? raw.color : "ink",
+    color: isStyleColor(raw.color) ? raw.color : "ink",
     font: isBrandFont(raw.font) ? raw.font : "brand",
     fontSize: clampInt(raw.fontSize, 10, 28, 13),
     fontWeight,

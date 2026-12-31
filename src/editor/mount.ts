@@ -40,13 +40,14 @@ import { renderHtml, renderRows } from "../render/html.ts";
 import { renderCanvas } from "./canvas.ts";
 import { el, isTypingTarget } from "./dom.ts";
 import { commitEdit, createEditSession, draftEdit } from "./editing.ts";
-import { fitCanvas, fitFrame } from "./fitPreview.ts";
+import { expandZoomScroll, fitCanvas, fitFrame } from "./fitPreview.ts";
 import { icon } from "./icons.ts";
 import { renderDeliverabilityPanel } from "./deliverabilityPanel.ts";
 import { renderInspector } from "./inspector.ts";
+import { isPlaceholderName } from "./names.ts";
 import { shortcutLabel } from "./platform.ts";
 import { formatLocalTime } from "./time.ts";
-import { DEFAULT_ZOOM, type ZoomLevel } from "./zoom.ts";
+import { readStoredZoom, storeZoom, type ZoomLevel } from "./zoom.ts";
 
 export type ClientPreview = "outlook-desktop" | "outlook-web" | "mobile";
 export type ThemePreview = "light" | "dark";
@@ -59,8 +60,12 @@ export type DesignerOptions = {
   person?: Person;
   brand?: BrandKit;
   startInGallery?: boolean;
+  /** When true, the status badge opens as Published. Hosts should pass this after a successful save. */
+  published?: boolean;
   onSave?: (json: string) => void;
   onClose?: () => void;
+  /** Optional host action for returning to a classic form. Designer chrome uses onClose for ← Templates. */
+  onClassic?: () => void;
   /** Optional host chrome appended at the end of the designer top bar (rebuilt each render). */
   topEnd?: () => HTMLElement;
 };
@@ -91,9 +96,11 @@ function fitEditorPreviews(root: HTMLElement, zoom: ZoomLevel, mobile: boolean):
     const drop = root.querySelector<HTMLElement>(".sod-drop");
     if (drop) fitCanvas(drop);
   }
+  expandZoomScroll(root, zoom, mobile);
 }
 
 export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}): DesignerHandle {
+  const samplePerson = options.person === undefined;
   const person = options.person ?? SAMPLE_PERSON;
   let brand = { ...(options.brand ?? SAMPLE_BRAND) };
   let history: HistoryState = createHistory(options.document ? parseDocument(options.document) : blankDocument());
@@ -108,7 +115,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   let variant: RenderVariant = "newMessage";
   let client: ClientPreview = "outlook-desktop";
   let theme: ThemePreview = "light";
-  let zoom: ZoomLevel = DEFAULT_ZOOM;
+  let zoom: ZoomLevel = readStoredZoom();
   let showFields = true;
   let mobilePane: MobilePane = "canvas";
   let showGallery = options.startInGallery ?? !options.document;
@@ -117,6 +124,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   let advancedOpen = false;
   let toolboxTab: "blocks" | "fields" = "blocks";
   let savedNote = "";
+  let published = options.published === true;
+  let editingName = false;
+  let namingForPublish = false;
   let focusInline = false;
   const editSession = createEditSession();
 
@@ -132,12 +142,15 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         present: history.present,
         future: [],
       };
+      published = false;
+      savedNote = "";
     }
   };
   const commit = (next: SignatureDocument) => {
     commitText();
     history = pushHistory(history, next);
     savedNote = "";
+    published = false;
     render();
   };
   const setTree = (next: LayoutRow[]) => commit(withTree(history.present, variant, next));
@@ -158,6 +171,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     wrap.append(grid);
     if (showGallery) wrap.append(gallery());
     if (showHistory) wrap.append(historyView());
+    if (namingForPublish) wrap.append(namePrompt());
     fitEditorPreviews(wrap, zoom, client === "mobile");
     if (focusInline) {
       focusInline = false;
@@ -182,7 +196,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       commitText();
       options.onClose?.();
     });
-    titleWrap.append(back, el("h2", {}, history.present.name), el("span", { class: "sod-draft" }, "Draft"));
+    titleWrap.append(back, nameControl(), statusBadge());
     const actions = el("div", { class: "sod-actions" });
     const modeTrack = el("div", { class: "sod-tabs sod-tab-track" });
     for (const [id, label] of [["visual", "Visual"], ["html", "HTML"]] as const) {
@@ -219,17 +233,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     const sendTest = el("button", { class: "sod-btn", type: "button" }, "Send test to me");
     sendTest.disabled = true;
     sendTest.title = "Send test needs a wired SignOps endpoint.";
-    const saveBtn = el("button", { class: "sod-btn primary", type: "button", "aria-label": "Publish", "data-hint": "Publish", "data-key": shortcutLabel("S") }, "Publish");
-    const persist = () => {
-      commitText();
-      versions = [snapshotVersion(history.present, "Saved"), ...versions];
-      options.onSave?.(serializeDocument(history.present));
-      savedNote = "Saved";
-      const note = wrap.querySelector<HTMLElement>(".sod-save-note");
-      if (note) note.textContent = savedNote;
-      else render();
-    };
-    saveBtn.addEventListener("click", persist);
+    // No data-hint: the label is already "Publish", and an upward tooltip is clipped by .sod-root overflow.
+    const saveBtn = el("button", { class: "sod-btn primary", type: "button", "aria-label": "Publish", "data-key": shortcutLabel("S") }, "Publish");
+    saveBtn.addEventListener("click", () => publish());
     actions.append(modeTrack, undoBtn, redoBtn);
     if (savedNote) actions.append(el("span", { class: "sod-save-note", role: "status" }, savedNote));
     actions.append(historyBtn, sendTest, saveBtn);
@@ -247,9 +253,10 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       "aria-haspopup": "listbox",
       "aria-label": `Preview as ${person.display_name || person.email}`,
     });
-    const label = person.display_name
+    const identity = person.display_name
       ? `${person.display_name}${person.job_title ? ` · ${person.job_title}` : ""}`
       : person.email;
+    const label = samplePerson ? `${identity} · sample data` : identity;
     previewAs.append(
       el("span", { class: "sod-preview-as-label" }, "Preview as"),
       el("strong", {}, label),
@@ -542,6 +549,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         zoom,
         showFields,
         warnDarkLogo: brand.logoDarkOnTransparent === true,
+        samplePerson,
       },
       {
         selectBlock: (id) => {
@@ -587,6 +595,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         },
         setZoom: (next) => {
           zoom = next;
+          storeZoom(next);
           render();
         },
       },
@@ -785,14 +794,137 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     return drawer;
   }
 
+  function statusBadge(): HTMLElement {
+    if (published) return el("span", { class: "sod-badge sod-badge-ok sod-published" }, "Published");
+    return el("span", { class: "sod-draft" }, "Draft");
+  }
+
+  function nameControl(): HTMLElement {
+    if (!editingName) {
+      const title = el("h2", { class: "sod-name", tabindex: "0", title: "Click to rename" }, history.present.name);
+      const start = () => {
+        editingName = true;
+        render();
+      };
+      title.addEventListener("click", start);
+      title.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          start();
+        }
+      });
+      return title;
+    }
+    const input = el("input", {
+      class: "sod-name-input", type: "text", "aria-label": "Template name", maxlength: "200",
+    });
+    input.value = history.present.name;
+    const commitName = () => {
+      const next = input.value.trim() || history.present.name;
+      editingName = false;
+      if (next !== history.present.name) {
+        commit({ ...history.present, name: next, updatedAt: new Date().toISOString() });
+        return;
+      }
+      render();
+    };
+    input.addEventListener("blur", commitName);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        input.blur();
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        editingName = false;
+        render();
+      }
+    });
+    queueMicrotask(() => {
+      input.focus();
+      input.select();
+    });
+    return input;
+  }
+
+  function publish(): void {
+    commitText();
+    if (isPlaceholderName(history.present.name)) {
+      namingForPublish = true;
+      render();
+      return;
+    }
+    finishPublish();
+  }
+
+  function finishPublish(): void {
+    namingForPublish = false;
+    versions = [snapshotVersion(history.present, "Published", { status: "published" }), ...versions];
+    options.onSave?.(serializeDocument(history.present));
+    published = true;
+    savedNote = "Template saved.";
+    render();
+  }
+
+  function namePrompt(): HTMLElement {
+    const overlay = el("div", { class: "sod-modal", role: "dialog", "aria-modal": "true", "aria-label": "Name this template" });
+    const panel = el("div", { class: "sod-modal-panel sod-name-prompt" });
+    const head = el("div", { class: "sod-modal-head" });
+    head.append(el("h2", {}, "Name this template"));
+    const body = el("div", { class: "sod-modal-body" });
+    body.append(el("p", { class: "sod-note" }, "Give this template a name before publishing."));
+    const input = el("input", {
+      class: "sod-name-input", type: "text", "aria-label": "Template name", maxlength: "200",
+    });
+    input.value = isPlaceholderName(history.present.name) ? "" : history.present.name;
+    input.placeholder = "Template name";
+    body.append(input);
+    const footer = el("div", { class: "sod-modal-footer" });
+    const cancel = el("button", { class: "sod-btn", type: "button" }, "Cancel");
+    const save = el("button", { class: "sod-btn primary", type: "button" }, "Publish");
+    const close = () => {
+      namingForPublish = false;
+      render();
+    };
+    const submit = () => {
+      const next = input.value.trim();
+      if (!next || isPlaceholderName(next)) {
+        input.setAttribute("aria-invalid", "true");
+        input.focus();
+        return;
+      }
+      history = {
+        ...history,
+        present: { ...history.present, name: next, updatedAt: new Date().toISOString() },
+      };
+      finishPublish();
+    };
+    cancel.addEventListener("click", close);
+    save.addEventListener("click", submit);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        submit();
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      }
+    });
+    footer.append(cancel, save);
+    panel.append(head, body, footer);
+    overlay.append(panel);
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) close();
+    });
+    queueMicrotask(() => input.focus());
+    return overlay;
+  }
+
   const onKey = (event: KeyboardEvent) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
-      commitText();
-      versions = [snapshotVersion(history.present, "Saved"), ...versions];
-      options.onSave?.(serializeDocument(history.present));
-      savedNote = "Saved";
-      render();
+      publish();
       return;
     }
     if (isTypingTarget(event.target) && !(event.ctrlKey || event.metaKey)) return;
