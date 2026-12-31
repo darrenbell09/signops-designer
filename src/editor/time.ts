@@ -1,4 +1,4 @@
-/** Viewer-local timestamp, for example "Dec 31, 3:50 PM". */
+/** Viewer-local timestamp with a zone label, for example "Dec 31, 3:50 PM UTC". */
 export function formatLocalTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
@@ -7,5 +7,6 @@ export function formatLocalTime(iso: string): string {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    timeZoneName: "short",
   });
 }

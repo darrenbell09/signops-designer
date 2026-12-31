@@ -340,8 +340,17 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   function gallery(): HTMLElement {
     const overlay = el("div", { class: "sod-modal", role: "dialog", "aria-modal": "true", "aria-label": "Choose a starting layout" });
     const panel = el("div", { class: "sod-modal-panel" });
-    panel.append(el("h2", {}, "Choose a starting layout"));
-    panel.append(
+    const head = el("div", { class: "sod-modal-head" });
+    head.append(el("h2", {}, "Choose a starting layout"));
+    const closeX = el("button", { class: "sod-modal-x", type: "button", "aria-label": "Close" }, "×");
+    const closeGallery = () => {
+      showGallery = false;
+      render();
+    };
+    closeX.addEventListener("click", closeGallery);
+    head.append(closeX);
+    const body = el("div", { class: "sod-modal-body" });
+    body.append(
       el(
         "p",
         { class: "sod-note" },
@@ -369,24 +378,18 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         }),
       );
     }
-    panel.append(grid);
+    body.append(grid);
     const footer = el("div", { class: "sod-modal-footer" });
     const close = el("button", { class: "sod-btn", type: "button" }, "Close");
-    close.addEventListener("click", () => {
-      showGallery = false;
-      render();
-    });
+    close.addEventListener("click", closeGallery);
     const use = el("button", { class: "sod-btn primary", type: "button" }, "Use layout");
     use.disabled = !galleryPick;
     use.addEventListener("click", () => applyGalleryPick());
     footer.append(close, use);
-    panel.append(footer);
+    panel.append(head, body, footer);
     overlay.append(panel);
     overlay.addEventListener("click", (event) => {
-      if (event.target === overlay) {
-        showGallery = false;
-        render();
-      }
+      if (event.target === overlay) closeGallery();
     });
     return overlay;
   }
@@ -414,7 +417,12 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     head.append(el("h3", {}, name));
     if (isDefault) head.append(el("span", { class: "sod-badge sod-badge-ok" }, "Default"));
     const thumb = el("div", { class: "sod-thumb" });
-    thumb.innerHTML = renderRows(rows, { person, brand, variant: "newMessage" });
+    thumb.innerHTML = renderRows(rows, {
+      person,
+      brand,
+      variant: "newMessage",
+      galleryPlaceholders: !brand.logoUrl || !person.photo_url,
+    });
     card.append(head, el("p", { class: "sod-note" }, blurb), thumb);
     return card;
   }
@@ -738,7 +746,8 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         detail.append(changes);
       }
       const actions = el("div", { class: "sod-history-actions" });
-      const dup = el("button", { class: "sod-btn", type: "button" }, "Duplicate current draft");
+      const dupLabel = selected.status === "current" ? "Duplicate current draft" : "Duplicate this version";
+      const dup = el("button", { class: "sod-btn", type: "button" }, dupLabel);
       dup.addEventListener("click", () => {
         const copy = cloneDocument(selected.document);
         copy.name = `${selected.document.name} copy`;

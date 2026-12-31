@@ -11,8 +11,13 @@ describe("gallery and version history", () => {
     assert.doesNotMatch(mount, /galleryTab/);
     assert.doesNotMatch(mount, /Start blank/);
     assert.match(mount, /Use layout/);
+    assert.match(mount, /sod-modal-x/);
+    assert.match(mount, /sod-modal-footer/);
+    assert.match(mount, /galleryPlaceholders/);
     const css = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
     assert.match(css, /\.sod-modal\{/);
+    assert.match(css, /\.sod-modal-footer\{[^}]*position:sticky/);
+    assert.match(css, /\.sod-modal-body\{[^}]*overflow:auto/);
     assert.match(css, /\.sod-history-drawer\{/);
   });
 
@@ -23,12 +28,15 @@ describe("gallery and version history", () => {
     const mount = readFileSync(new URL("../src/editor/mount.ts", import.meta.url), "utf8");
     assert.match(mount, /Restore as draft/);
     assert.match(mount, /Duplicate current draft/);
+    assert.match(mount, /Duplicate this version/);
+    assert.match(mount, /selected\.status === "current"/);
     assert.match(mount, /selected\.status !== "current"/);
     assert.match(mount, /formatLocalTime/);
     assert.doesNotMatch(mount, /relativeTime/);
     assert.match(mount, /sampleVersionHistory/);
     const time = readFileSync(new URL("../src/editor/time.ts", import.meta.url), "utf8");
     assert.match(time, /toLocaleString/);
+    assert.match(time, /timeZoneName:\s*"short"/);
     assert.doesNotMatch(time, /timeZone:\s*"UTC"/);
   });
 });

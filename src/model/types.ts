@@ -245,6 +245,8 @@ export type RenderOptions = {
   appearance?: RenderAppearance;
   mobile?: boolean;
   darkMode?: DarkModeColors;
+  /** Gallery thumbs only: draw dashed logo/photo tiles when media is missing. */
+  galleryPlaceholders?: boolean;
 };
 
 export type DeliverabilityWarning = {
