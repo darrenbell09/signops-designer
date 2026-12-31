@@ -238,19 +238,6 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
     const tag = block.type === "text" ? "Name & title" : block.type.charAt(0).toUpperCase() + block.type.slice(1);
     card.append(el("span", { class: "sod-block-tag", "aria-hidden": "true" }, tag));
   }
-  if (block.type === "logo" && state.warnDarkLogo) {
-    card.append(
-      el(
-        "span",
-        {
-          class: "sod-logo-warn",
-          title: "Logo may disappear on dark backgrounds",
-          "aria-label": "Dark logo warning",
-        },
-        "!",
-      ),
-    );
-  }
   const body = el("div", { class: "sod-block-body" });
   if (block.type === "logo" && !state.brand.logoUrl) {
     const add = el("a", { class: "sod-add-logo", href: "#assets" }, "Add logo");
@@ -286,6 +273,20 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
       mobile: state.mobile,
       darkMode: state.darkMode,
     });
+  }
+  // Pin the dark-logo warning to the logo image/body, not the full row width.
+  if (block.type === "logo" && state.warnDarkLogo) {
+    body.append(
+      el(
+        "span",
+        {
+          class: "sod-logo-warn",
+          title: "Logo may disappear on dark backgrounds",
+          "aria-label": "Dark logo warning",
+        },
+        "!",
+      ),
+    );
   }
   const mini = el("div", { class: "sod-mini", role: "toolbar", "aria-label": `${block.type} actions` });
   const action = (label: string, name: "up" | "down" | "copy" | "trash", run: () => void, key?: string) => {
