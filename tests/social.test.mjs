@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   SAMPLE_BRAND,
   SAMPLE_PERSON,
@@ -16,6 +19,8 @@ import {
   parseSocialItems,
   removeSocialItem,
 } from "../src/model/social.ts";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 function socialDocument(networks, iconStyle = "brand") {
   const doc = starterById("classic");
@@ -104,5 +109,39 @@ test("badge styles render a white icon on a colored cell", () => {
   });
   assert.match(html, /src="\.\/assets\/social\/white\/linkedin\.png"/);
   assert.match(html, /background:#121715/);
-  assert.match(html, /width="14"/);
+  assert.match(html, /width="16"/);
+});
+
+test("brand icons keep the tiled brand PNG in dark appearance", () => {
+  const doc = socialDocument([
+    createSocialItem("x"),
+    createSocialItem("website"),
+    createSocialItem("linkedin"),
+  ], "brand");
+  const { html } = renderSignature({
+    document: doc,
+    person: SAMPLE_PERSON,
+    brand: SAMPLE_BRAND,
+    appearance: "dark",
+  });
+  assert.match(html, /src="\.\/assets\/social\/brand\/x\.png"/);
+  assert.match(html, /src="\.\/assets\/social\/brand\/website\.png"/);
+  assert.match(html, /src="\.\/assets\/social\/brand\/linkedin\.png"/);
+  assert.doesNotMatch(html, /social\/white\/(?:x|website)\.png/);
+});
+
+test("brand tile PNGs exist at @2x dimensions", () => {
+  const brandDir = join(ROOT, "demo/assets/social/brand");
+  const files = readdirSync(brandDir).filter((name) => name.endsWith(".png"));
+  assert.ok(files.length >= 11, "expected the full brand icon set");
+  for (const name of files) {
+    const buf = readFileSync(join(brandDir, name));
+    assert.equal(buf[0], 0x89);
+    assert.equal(buf[1], 0x50);
+    // IHDR width/height are big-endian at bytes 16..23 for a standard PNG.
+    const width = buf.readUInt32BE(16);
+    const height = buf.readUInt32BE(20);
+    assert.equal(width, 52, name);
+    assert.equal(height, 52, name);
+  }
 });

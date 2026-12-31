@@ -67,7 +67,7 @@ test("1:1 preset distributes blocks across the new columns", () => {
   assert.equal(updated.columns.every((column) => column.blocks.length > 0), true);
 });
 
-test("dark preview lightens the name and website mark", () => {
+test("dark preview lightens the name and keeps tiled brand icons", () => {
   const { html } = renderSignature({
     document: starterById("classic"),
     person: SAMPLE_PERSON,
@@ -75,7 +75,8 @@ test("dark preview lightens the name and website mark", () => {
     appearance: "dark",
   });
   assert.match(html, /color:#B8C7C2/i);
-  assert.match(html, /assets\/social\/white\/website\.png/);
+  assert.match(html, /assets\/social\/brand\/website\.png/);
+  assert.doesNotMatch(html, /assets\/social\/white\/website\.png/);
 });
 
 test("inline contact fields stay separated", () => {

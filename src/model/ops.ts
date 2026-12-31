@@ -49,7 +49,7 @@ export function createBlock(type: BlockType): Block {
         labelStyle: "none",
       };
     case "social":
-      return { ...base, type, networks: defaultSocialItems(), iconStyle: "brand", size: 22, color: "ink", iconGap: 6 };
+      return { ...base, type, networks: defaultSocialItems(), iconStyle: "brand", size: 26, color: "ink", iconGap: 6 };
     case "banner":
       return {
         ...base,
