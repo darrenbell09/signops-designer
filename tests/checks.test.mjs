@@ -27,11 +27,12 @@ test("light opaque logo is not flagged as dark-on-transparent", () => {
   assert.equal(isDarkLogoOnTransparent({ width: 4, height: 4, data }), false);
 });
 
-test("sample brand kit does not warn about a dark transparent logo", () => {
+test("sample brand kit warns about a dark transparent logo for Screen 2 demos", () => {
   const doc = starterById("classic");
   const { html } = renderSignature({ document: doc, brand: SAMPLE_BRAND });
   const warnings = checkDeliverability(doc, html, SAMPLE_BRAND);
-  assert.equal(warnings.some((item) => item.code === "dark_logo_dark_mode"), false);
+  assert.equal(SAMPLE_BRAND.logoDarkOnTransparent, true);
+  assert.ok(warnings.some((item) => item.code === "dark_logo_dark_mode"));
 });
 
 test("deliverability warns when a dark transparent logo is actually in use", () => {

@@ -103,5 +103,5 @@ export const SAMPLE_BRAND: BrandKit = {
   bannerUrl: "",
   websiteUrl: "https://brightharbor.example",
   disclaimer: "This message is intended only for the named recipient.",
-  logoDarkOnTransparent: false,
+  logoDarkOnTransparent: true,
 };

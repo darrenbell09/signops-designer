@@ -58,6 +58,17 @@ test("dark preview places a dark transparent logo on a light plate", () => {
   });
   assert.match(html, /background:#F4F6F6/);
   assert.match(html, /logo\.png/);
+  const lightRow = starterById("classic");
+  lightRow.newMessage[0].background = "#FFFFFF";
+  const remapped = renderSignature({
+    document: lightRow,
+    person: SAMPLE_PERSON,
+    brand,
+    appearance: "dark",
+  }).html;
+  assert.doesNotMatch(remapped, /background:#FFFFFF/i);
+  assert.match(remapped, /background:#1C2426/);
+  assert.match(remapped, /background:#F4F6F6/);
 });
 
 test("sample logo renders as an image and the divider keeps a visible rule", () => {

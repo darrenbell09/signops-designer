@@ -1,4 +1,3 @@
-import { checkDeliverability } from "../checks/deliverability.ts";
 import { createHistory, pushHistory, redo, snapshotVersion, undo, type HistoryState, type VersionRecord } from "../model/history.ts";
 import { defaultDarkModeColors } from "../model/darkMode.ts";
 import { createColumn, createRow, findBlock, findColumn, findRow, firstBlockId } from "../model/layout.ts";
@@ -34,6 +33,7 @@ import { el, isTypingTarget } from "./dom.ts";
 import { commitEdit, createEditSession, draftEdit } from "./editing.ts";
 import { fitCanvas, fitFrame } from "./fitPreview.ts";
 import { icon } from "./icons.ts";
+import { renderDeliverabilityPanel } from "./deliverabilityPanel.ts";
 import { renderInspector } from "./inspector.ts";
 import { shortcutLabel } from "./platform.ts";
 import { DEFAULT_ZOOM, type ZoomLevel } from "./zoom.ts";
@@ -85,7 +85,7 @@ function fitEditorPreviews(root: HTMLElement, zoom: ZoomLevel, mobile: boolean):
 
 export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}): DesignerHandle {
   const person = options.person ?? SAMPLE_PERSON;
-  const brand = options.brand ?? SAMPLE_BRAND;
+  let brand = { ...(options.brand ?? SAMPLE_BRAND) };
   let history: HistoryState = createHistory(options.document ? parseDocument(options.document) : blankDocument());
   let versions: VersionRecord[] = [snapshotVersion(history.present, "Opened")];
   let selectedId: string | null = firstBlockId(history.present.newMessage);
@@ -471,6 +471,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         darkMode: history.present.darkMode ?? defaultDarkModeColors(),
         zoom,
         showFields,
+        warnDarkLogo: brand.logoDarkOnTransparent === true,
       },
       {
         selectBlock: (id) => {
@@ -568,51 +569,64 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
 
   function inspector(): HTMLElement {
     const pane = el("div", { class: "sod-pane right" });
-    if (showChecks) {
-      const html = renderHtml(history.present, { person, brand, variant });
-      const warnings = checkDeliverability(history.present, html, brand);
+    if (!showChecks) {
+      const selected = selectedId ? findBlock(tree(), selectedId) : null;
+      const row = selectedRowId ? findRow(tree(), selectedRowId) : null;
+      const columnHit = selectedColumnId ? findColumn(tree(), selectedColumnId) : null;
+      renderInspector(pane, brand, selected, row ?? columnHit?.row ?? null, columnHit?.column ?? null, {
+        patchBlock: (id, patch) => {
+          const keys = Object.keys(patch);
+          if (keys.length === 1 && "content" in patch && typeof patch.content === "string") {
+            draftText(id, patch.content);
+            return;
+          }
+          setTree(updateBlock(tree(), id, patch));
+        },
+        commitText: () => {
+          commitText();
+        },
+        advancedOpen,
+        setAdvancedOpen: (open) => {
+          advancedOpen = open;
+        },
+        patchRow: (id, patch) => setTree(updateRow(tree(), id, patch)),
+        patchColumn: (id, patch) => setTree(updateColumn(tree(), id, patch)),
+        patchDarkMode: (darkMode: DarkModeColors) => {
+          commit({ ...history.present, darkMode, updatedAt: new Date().toISOString() });
+        },
+        setPreset: (rowId, preset: WidthPreset) => setTree(setRowPreset(tree(), rowId, preset)),
+        addColumn: (rowId) => setTree(addColumn(tree(), rowId)),
+        shiftColumn: (id, delta) => setTree(shiftBlockColumn(tree(), id, delta)),
+        moveRow: (rowId, delta) => {
+          const index = tree().findIndex((item) => item.id === rowId);
+          setTree(moveRow(tree(), rowId, Math.max(0, index + delta)));
+        },
+        duplicateRow: (rowId) => setTree(duplicateRow(tree(), rowId)),
+        removeRow: (rowId) => {
+          selectedRowId = null;
+          setTree(removeRow(tree(), rowId));
+        },
+      }, history.present.darkMode ?? defaultDarkModeColors());
+    } else {
       pane.append(el("p", { class: "sod-label" }, "CHECKS"));
-      if (!warnings.length) pane.append(el("p", { class: "sod-note" }, "No warnings."));
-      for (const warning of warnings) pane.append(el("div", { class: "sod-warn" }, warning.message));
-      return pane;
+      pane.append(el("p", { class: "sod-note" }, "Deliverability lives under the inspector. Toggle Checks off to edit block properties."));
     }
-    const selected = selectedId ? findBlock(tree(), selectedId) : null;
-    const row = selectedRowId ? findRow(tree(), selectedRowId) : null;
-    const columnHit = selectedColumnId ? findColumn(tree(), selectedColumnId) : null;
-    renderInspector(pane, brand, selected, row ?? columnHit?.row ?? null, columnHit?.column ?? null, {
-      patchBlock: (id, patch) => {
-        const keys = Object.keys(patch);
-        if (keys.length === 1 && "content" in patch && typeof patch.content === "string") {
-          draftText(id, patch.content);
-          return;
-        }
-        setTree(updateBlock(tree(), id, patch));
-      },
-      commitText: () => {
-        commitText();
-      },
-      advancedOpen,
-      setAdvancedOpen: (open) => {
-        advancedOpen = open;
-      },
-      patchRow: (id, patch) => setTree(updateRow(tree(), id, patch)),
-      patchColumn: (id, patch) => setTree(updateColumn(tree(), id, patch)),
-      patchDarkMode: (darkMode: DarkModeColors) => {
-        commit({ ...history.present, darkMode, updatedAt: new Date().toISOString() });
-      },
-      setPreset: (rowId, preset: WidthPreset) => setTree(setRowPreset(tree(), rowId, preset)),
-      addColumn: (rowId) => setTree(addColumn(tree(), rowId)),
-      shiftColumn: (id, delta) => setTree(shiftBlockColumn(tree(), id, delta)),
-      moveRow: (rowId, delta) => {
-        const index = tree().findIndex((item) => item.id === rowId);
-        setTree(moveRow(tree(), rowId, Math.max(0, index + delta)));
-      },
-      duplicateRow: (rowId) => setTree(duplicateRow(tree(), rowId)),
-      removeRow: (rowId) => {
-        selectedRowId = null;
-        setTree(removeRow(tree(), rowId));
-      },
-    }, history.present.darkMode ?? defaultDarkModeColors());
+    pane.append(
+      renderDeliverabilityPanel(history.present, person, brand, {
+        selectBlock: (id) => {
+          selectedId = id;
+          selectedRowId = null;
+          selectedColumnId = null;
+          showChecks = false;
+          render();
+        },
+        useLightLogoVariant: () => {
+          brand = { ...brand, logoDarkOnTransparent: false };
+          savedNote = "Using light logo variant for this session";
+          render();
+        },
+      }),
+    );
     return pane;
   }
 
