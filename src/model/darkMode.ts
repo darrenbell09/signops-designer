@@ -31,7 +31,7 @@ function toHex(r: number, g: number, b: number): string {
 }
 
 export function lightenForDark(hexColor: string, floor = LIGHTEN_FLOOR): string {
-  const valid = safeHex(hexColor) || "#0F766E";
+  const valid = safeHex(hexColor) || "#0B3D2E";
   const [r, g, b] = parseRgb(valid);
   const value = luma(r, g, b);
   if (value >= floor) return toHex(r, g, b);
@@ -41,7 +41,7 @@ export function lightenForDark(hexColor: string, floor = LIGHTEN_FLOOR): string 
 
 export function resolveDarkModeColors(darkMode: DarkModeColors | undefined, brand: Pick<BrandKit, "primary">): DarkModeColors {
   const raw = darkMode ?? defaultDarkModeColors();
-  const primary = safeHex(brand.primary) || "#0F766E";
+  const primary = safeHex(brand.primary) || "#0B3D2E";
   return {
     text: safeHex(raw.text) || DARK_TEXT,
     muted: safeHex(raw.muted) || DARK_MUTED,

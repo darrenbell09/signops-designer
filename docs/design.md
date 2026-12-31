@@ -5,7 +5,7 @@ SignOps Designer is an embeddable signature editor and a static admin-console pr
 ## Goals
 
 - Give IT teams a clear console for signatures, campaigns, disclaimers, apply checks, and meeting themes.
-- Keep SignOps visual design: graphite surfaces, one deep-teal accent, IBM Plex, and squared controls.
+- Keep SignOps visual design: Logo A green accent, Inter + JetBrains Mono, soft radii and pills allowed.
 - Ship a framework-light editor that a host page can mount from self-hosted files.
 - Treat every HTML string as untrusted. Render Outlook-safe tables from the JSON model, then sanitize.
 - Keep the prototype clickable on a phone-sized static host.
@@ -69,11 +69,11 @@ Hide-on-reply is applied when the reply variant is rendered. Hide-on-mobile is a
 
 ## Sanitizer and CSP
 
-The demo and library ship as static files. Pages use `script-src 'self'` and `font-src 'self'`. No inline scripts, no CDNs. IBM Plex files are self-hosted under the SIL Open Font License.
+The demo and library ship as static files. Pages use `script-src 'self'` and `font-src 'self'`. No inline scripts, no CDNs. Inter and JetBrains Mono files are self-hosted under the SIL Open Font License.
 
 ## Prototype
 
-`demo/` is a static SignOps console with fake Bright Harbor Co data. Hash routes cover Home, Signatures, the designer, Rules, Disclaimers, Campaigns, Apply Tester, Analytics, and Meeting Themes. The console uses a near-monochrome graphite surface with one deep-teal accent, hairline borders, squared badges, empty and error states, and a skeleton loading shell. A command menu opens with ⌘K or Ctrl+K and can jump to a signature even while the designer is already open. Arrow keys move the active command, Escape restores focus to the control that opened the menu, and inspector sliders keep keyboard focus while the value steps. The designer canvas sits in an email window. Inspector sliders show tabular values. Motion respects `prefers-reduced-motion`.
+`demo/` is a static SignOps console with fake Bright Harbor Co data. Hash routes cover Home, Signatures, the designer, Rules, Disclaimers, Campaigns, Apply Tester, Analytics, and Meeting Themes. The console uses the v6 Logo A green token set, hairline borders, soft radii and pills, empty and error states, and a skeleton loading shell. A command menu opens with ⌘K or Ctrl+K and can jump to a signature even while the designer is already open. Arrow keys move the active command, Escape restores focus to the control that opened the menu, and inspector sliders keep keyboard focus while the value steps. The designer canvas sits in an email window. Inspector sliders show tabular values. Motion respects `prefers-reduced-motion`.
 
 `npm run build` writes the hostable site to `dist/`. Open `dist/index.html` through any static server.
 

@@ -55,13 +55,13 @@ function colorOf(paint: Paint, key: Block["style"]["color"]): string {
   }
   switch (key) {
     case "primary":
-      return safeHex(paint.brand.primary, "#0F766E");
+      return safeHex(paint.brand.primary, "#0B3D2E");
     case "accent":
       return safeHex(paint.brand.accent, "#C45C26");
     case "muted":
       return safeHex(paint.brand.muted, "#4B5B60");
     case "ink":
-      return safeHex(paint.brand.ink, "#11181C");
+      return safeHex(paint.brand.ink, "#121715");
     default: {
       const exhaustive: never = key;
       return exhaustive;
@@ -163,7 +163,7 @@ function renderBlock(block: Block, paint: Paint): string {
       const radius = `border-radius:${block.radius}px;`;
       const body = src
         ? `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.size}" height="${block.size}" style="display:block;border:0;width:${block.size}px;height:${block.size}px;${radius}" />`
-        : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td align="center" valign="middle" width="${block.size}" height="${block.size}" style="background:${safeHex(paint.brand.primary, "#0F766E")};color:#FFFFFF;font-family:${safeFontStack(paint.brand.fontStack)};font-size:${Math.max(12, Math.round(block.size / 2.8))}px;font-weight:700;width:${block.size}px;height:${block.size}px;${radius}">${escapeHtml(initialsOf(paint.person.display_name))}</td></tr></table>`;
+        : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td align="center" valign="middle" width="${block.size}" height="${block.size}" style="background:${safeHex(paint.brand.primary, "#0B3D2E")};color:#FFFFFF;font-family:${safeFontStack(paint.brand.fontStack)};font-size:${Math.max(12, Math.round(block.size / 2.8))}px;font-weight:700;width:${block.size}px;height:${block.size}px;${radius}">${escapeHtml(initialsOf(paint.person.display_name))}</td></tr></table>`;
       return wrapLink(block.href || block.style.link, body, paint);
     }
     case "text": {

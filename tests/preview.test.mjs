@@ -41,7 +41,7 @@ test("light appearance keeps a white signature surface", () => {
     brand: SAMPLE_BRAND,
   });
   assert.match(html, /background:#FFFFFF/);
-  assert.match(html, /color:#11181C/);
+  assert.match(html, /color:#121715/);
 });
 
 test("dark preview places a dark transparent logo on a light plate", () => {
@@ -68,7 +68,7 @@ test("sample logo renders as an image and the divider keeps a visible rule", () 
   });
   assert.match(html, /<img src="\.\/assets\/logo\.svg"/);
   assert.match(html, /width="52"/);
-  assert.match(html, /border-top:2px solid #0F766E/);
+  assert.match(html, /border-top:2px solid #0B3D2E/);
   assert.match(html, />NV</);
   assert.match(html, /aria-label="LinkedIn"/);
   assert.match(html, /src="\.\/assets\/social\/brand\/linkedin\.png"/);
