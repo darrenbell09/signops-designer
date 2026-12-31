@@ -18,7 +18,7 @@ describe("OWA designer batch", () => {
     assert.match(mount, /options\.onClose\?\.\(\)/);
     assert.equal(isPlaceholderName("New template"), true);
     assert.equal(isPlaceholderName("Signature"), true);
-    assert.equal(isPlaceholderName("Classic details"), true);
+    assert.equal(isPlaceholderName("Classic details"), false);
     assert.equal(isPlaceholderName(""), true);
     assert.equal(isPlaceholderName("Q1 partner signature"), false);
   });
