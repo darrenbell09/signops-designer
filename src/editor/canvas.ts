@@ -290,9 +290,21 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
     });
     return btn;
   };
+  const colLeft = el("button", { type: "button", "aria-label": "Move to column left", "data-hint": "Column left" }, "◀");
+  colLeft.addEventListener("click", (event) => {
+    event.stopPropagation();
+    actions.shiftColumn(block.id, -1);
+  });
+  const colRight = el("button", { type: "button", "aria-label": "Move to column right", "data-hint": "Column right" }, "▶");
+  colRight.addEventListener("click", (event) => {
+    event.stopPropagation();
+    actions.shiftColumn(block.id, 1);
+  });
   mini.append(
     action("Move up", "up", () => actions.moveBlock(block.id, -1)),
     action("Move down", "down", () => actions.moveBlock(block.id, 1)),
+    colLeft,
+    colRight,
     action("Duplicate", "copy", () => actions.duplicate(block.id)),
     action("Delete", "trash", () => actions.remove(block.id), "Del"),
   );
@@ -304,19 +316,6 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
     });
     mini.prepend(bold);
   }
-  const keys = el("div", { class: "sod-key-moves" });
-  const left = el("button", { class: "sod-btn", type: "button" }, "Column left");
-  const right = el("button", { class: "sod-btn", type: "button" }, "Column right");
-  left.addEventListener("click", (event) => {
-    event.stopPropagation();
-    actions.shiftColumn(block.id, -1);
-  });
-  right.addEventListener("click", (event) => {
-    event.stopPropagation();
-    actions.shiftColumn(block.id, 1);
-  });
-  keys.append(left, right);
   card.append(besideLeft, body, besideRight, mini);
-  if (selected) card.append(keys);
   return card;
 }

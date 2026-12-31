@@ -292,7 +292,7 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
     if (selected.type === "spacer") {
       body.append(slider("Height", selected.height, 4, 48, (height) => actions.patchBlock(selected.id, { height })));
     }
-    if (selected.type !== "social") {
+    if (selected.type !== "social" && selected.type !== "logo" && selected.type !== "photo") {
       body.append(field("Color (Brand kit)", swatches(brand, selected.style.color, (color) => patchStyle({ color }))));
       body.append(field("Spacing", spacingPreset(selected.spacing.padding, (padding) => {
         actions.patchBlock(selected.id, { spacing: { ...selected.spacing, padding } });
@@ -300,7 +300,9 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
       body.append(field("Alignment", segment(["left", "center", "right"], selected.style.align, (align) => {
         if (align === "left" || align === "center" || align === "right") patchStyle({ align });
       })));
-      body.append(slider("Size", selected.style.fontSize, 10, 28, (fontSize) => patchStyle({ fontSize })));
+      if (selected.type !== "spacer") {
+        body.append(slider("Size", selected.style.fontSize, 10, 28, (fontSize) => patchStyle({ fontSize })));
+      }
     }
   }));
   const advanced = section("Advanced", actions.advancedOpen === true, (body) => {
