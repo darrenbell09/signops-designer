@@ -281,10 +281,6 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
   mini.append(
     action("Move up", "up", () => actions.moveBlock(block.id, -1), "Alt+↑"),
     action("Move down", "down", () => actions.moveBlock(block.id, 1), "Alt+↓"),
-  );
-  mini.append(
-    action("Move up", "up", () => actions.moveBlock(block.id, -1), "Alt+↑"),
-    action("Move down", "down", () => actions.moveBlock(block.id, 1), "Alt+↓"),
     action("Duplicate", "copy", () => actions.duplicate(block.id), "⌘D"),
     action("Delete", "trash", () => actions.remove(block.id), "Del"),
   );

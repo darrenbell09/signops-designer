@@ -11,13 +11,23 @@ describe("designer blocks chrome", () => {
     assert.match(mount, /toolboxTab: "blocks" \| "fields"/);
     const canvas = readFileSync(new URL("../src/editor/canvas.ts", import.meta.url), "utf8");
     assert.match(canvas, /Alt\+↑/);
-    assert.match(canvas, /sod-drop-hint/);
+    assert.match(canvas, /sod-insert/);
+    assert.doesNotMatch(canvas, /sod-drop-hint/);
   });
 
-  it("floats the selection toolbar and shows mid-drag drop hints", () => {
+  it("floats the selection toolbar and shows a thin mid-drag insertion line", () => {
     const css = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
     assert.match(css, /\.sod-mini\{[^}]*top:-34px/);
-    assert.match(css, /\.sod-drop-hint/);
-    assert.match(css, /\.sod-root\.sod-dragging \.sod-drop-hint/);
+    assert.match(css, /\.sod-insert\{/);
+    assert.match(css, /\.sod-root\.sod-dragging \.sod-insert\.is-over/);
+    assert.doesNotMatch(css, /\.sod-drop-hint/);
+  });
+
+  it("keeps column moves in the inspector, not the canvas chrome", () => {
+    const inspector = readFileSync(new URL("../src/editor/inspector.ts", import.meta.url), "utf8");
+    assert.match(inspector, /Column left/);
+    assert.match(inspector, /Column right/);
+    const canvas = readFileSync(new URL("../src/editor/canvas.ts", import.meta.url), "utf8");
+    assert.doesNotMatch(canvas, /Column left|colLeft|Move to column/);
   });
 });
