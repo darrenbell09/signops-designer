@@ -4,6 +4,7 @@ import type { Block, BrandKit, DarkModeColors, DropTarget, LayoutRow, Person, Re
 import { renderRows } from "../render/html.ts";
 import { el } from "./dom.ts";
 import { icon } from "./icons.ts";
+import { DEFAULT_ZOOM, ZOOM_LEVELS, zoomClass, type ZoomLevel } from "./zoom.ts";
 
 export type CanvasActions = {
   selectBlock: (id: string) => void;
@@ -18,6 +19,7 @@ export type CanvasActions = {
   remove: (id: string) => void;
   resize: (rowId: string, widths: number[]) => void;
   patchStyle: (id: string, patch: Partial<Block["style"]>) => void;
+  setZoom?: (zoom: ZoomLevel) => void;
 };
 
 export type CanvasState = {
@@ -31,6 +33,8 @@ export type CanvasState = {
   mobile: boolean;
   reply: boolean;
   darkMode: DarkModeColors;
+  zoom?: ZoomLevel;
+  showFields?: boolean;
 };
 
 function payloadOf(event: DragEvent): string {
@@ -60,9 +64,12 @@ function insertion(label: string, target: DropTarget, actions: CanvasActions): H
 }
 
 export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLElement {
-  const pane = el("div", { class: `sod-canvas${state.appearance === "dark" ? " dark-stage" : ""}` });
+  const zoom = state.zoom ?? DEFAULT_ZOOM;
+  const pane = el("div", {
+    class: `sod-canvas${state.appearance === "dark" ? " dark-stage" : ""} ${zoomClass(state.mobile ? 100 : zoom)}`.trim(),
+  });
   const note = state.mobile
-    ? "Mobile simulation. Blocks marked hide on mobile are omitted."
+    ? "Mobile 360px layout. Zoom controls do not apply."
     : state.appearance === "dark"
       ? "Dark mode simulation. Table, text, and logo plate are remapped. This is not a real client."
       : "Outlook desktop simulation. Tables and fixed widths only.";
@@ -93,6 +100,17 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   mail.append(bar, body);
   stage.append(mail);
   pane.append(stage);
+  if (!state.mobile && actions.setZoom) {
+    const zoomBar = el("div", { class: "sod-zoom-bar sod-tab-track", role: "group", "aria-label": "Canvas zoom" });
+    for (const level of [...ZOOM_LEVELS, "fit"] as ZoomLevel[]) {
+      const label = level === "fit" ? "Fit" : `${level}%`;
+      const btn = el("button", { class: "sod-tab", type: "button" }, label);
+      btn.setAttribute("aria-pressed", zoom === level ? "true" : "false");
+      btn.addEventListener("click", () => actions.setZoom?.(level));
+      zoomBar.append(btn);
+    }
+    pane.append(zoomBar);
+  }
   return pane;
 }
 
@@ -210,6 +228,10 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
   const besideRight = el("div", { class: "sod-beside right", "aria-label": "Drop to the right" });
   markDrop(besideLeft, { kind: "beside", blockId: block.id, side: "left" }, actions);
   markDrop(besideRight, { kind: "beside", blockId: block.id, side: "right" }, actions);
+  if (selected) {
+    const tag = block.type === "text" ? "Name & title" : block.type.charAt(0).toUpperCase() + block.type.slice(1);
+    card.append(el("span", { class: "sod-block-tag", "aria-hidden": "true" }, tag));
+  }
   const body = el("div", { class: "sod-block-body" });
   if (editing) {
     const edit = el("div", { class: "sod-inline", contenteditable: "true", role: "textbox", "aria-label": "Edit text" });

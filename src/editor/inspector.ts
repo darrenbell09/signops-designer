@@ -80,15 +80,36 @@ function check(label: string, checked: boolean, onChange: (value: boolean) => vo
 }
 
 function swatches(brand: BrandKit, current: BrandColor, onPick: (value: BrandColor) => void): HTMLElement {
-  const group = el("div", { class: "sod-swatches", role: "group", "aria-label": "Color" });
+  const group = el("div", { class: "sod-swatches", role: "group", "aria-label": "Brand kit color" });
   const colors: Record<BrandColor, string> = { primary: brand.primary, accent: brand.accent, ink: brand.ink, muted: brand.muted };
   for (const value of ["primary", "accent", "ink", "muted"] as const) {
     const btn = el("button", { class: "sod-swatch", type: "button", "aria-label": value, "aria-pressed": current === value ? "true" : "false" });
-    btn.style.background = colors[value];
+    // SVG fill attribute (not a CSS style attribute) keeps CSP style-src strict for chrome.
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 22 22");
+    svg.setAttribute("width", "18");
+    svg.setAttribute("height", "18");
+    svg.setAttribute("aria-hidden", "true");
+    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    circle.setAttribute("cx", "11");
+    circle.setAttribute("cy", "11");
+    circle.setAttribute("r", "10");
+    circle.setAttribute("fill", colors[value]);
+    svg.append(circle);
+    btn.append(svg);
     btn.addEventListener("click", () => onPick(value));
     group.append(btn);
   }
   return group;
+}
+
+function spacingPreset(padding: number, onPick: (padding: number) => void): HTMLElement {
+  const presets: [string, number][] = [["Compact", 4], ["Normal", 8], ["Relaxed", 16]];
+  const current = presets.find(([, value]) => value === padding)?.[0] ?? "Normal";
+  return segment(presets.map(([label]) => label), current, (label) => {
+    const hit = presets.find(([name]) => name === label);
+    if (hit) onPick(hit[1]);
+  });
 }
 
 function upload(onFile: (dataUrl: string) => void): HTMLElement {
@@ -115,7 +136,8 @@ export function renderInspector(
   darkMode: DarkModeColors = defaultDarkModeColors(),
 ): void {
   if (selected) {
-    pane.append(el("p", { class: "sod-label" }, `INSPECTOR · ${selected.type.toUpperCase()}`));
+    const title = selected.type === "text" ? "Name & title" : selected.type.charAt(0).toUpperCase() + selected.type.slice(1);
+    pane.append(el("p", { class: "sod-label" }, title));
     blockControls(pane, brand, selected, actions);
     return;
   }
@@ -251,8 +273,11 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
       body.append(slider("Height", selected.height, 4, 48, (height) => actions.patchBlock(selected.id, { height })));
     }
     if (selected.type !== "social") {
-      body.append(field("Color", swatches(brand, selected.style.color, (color) => patchStyle({ color }))));
-      body.append(field("Align", segment(["left", "center", "right"], selected.style.align, (align) => {
+      body.append(field("Color (Brand kit)", swatches(brand, selected.style.color, (color) => patchStyle({ color }))));
+      body.append(field("Spacing", spacingPreset(selected.spacing.padding, (padding) => {
+        actions.patchBlock(selected.id, { spacing: { ...selected.spacing, padding } });
+      })));
+      body.append(field("Alignment", segment(["left", "center", "right"], selected.style.align, (align) => {
         if (align === "left" || align === "center" || align === "right") patchStyle({ align });
       })));
       body.append(slider("Size", selected.style.fontSize, 10, 28, (fontSize) => patchStyle({ fontSize })));
