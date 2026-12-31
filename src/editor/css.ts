@@ -111,6 +111,20 @@ export const DESIGNER_CSS = `
 .sod-mini button:hover{background:var(--so-surface-2)}
 .sod-mail-body table{border-collapse:collapse}
 .sod-mail-body td{padding-top:1px!important;padding-bottom:1px!important}
+.sod-logo-warn{position:absolute;right:4px;top:0;z-index:3;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:999px;background:var(--so-warn);color:#fff;font:700 11px var(--so-font);pointer-events:none;box-shadow:0 0 0 2px #fff}
+.sod-block.selected > .sod-logo-warn{top:-6px;right:8px}
+.sod-deliverability{margin-top:14px;padding-top:12px;border-top:1px solid var(--sod-line)}
+.sod-deliverability > summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;font:600 12px var(--so-font);color:var(--so-ink);padding:4px 0}
+.sod-deliverability > summary::-webkit-details-marker{display:none}
+.sod-deliverability-count{display:inline-flex;align-items:center;gap:6px;color:var(--so-warn);font:600 11px var(--so-font)}
+.sod-check-item{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px;align-items:start;margin:0 0 8px;padding:8px;border-radius:var(--so-radius-md);background:var(--so-surface);box-shadow:0 0 0 1px var(--sod-line);font:12px/1.45 var(--so-font);color:var(--so-ink)}
+.sod-check-item.is-clickable{cursor:pointer}
+.sod-check-item.is-clickable:hover{background:var(--so-surface-2)}
+.sod-check-item .sod-check-fix{grid-column:2;justify-self:start;margin-top:4px}
+.sod-check-dot{width:8px;height:8px;margin-top:5px;border-radius:999px;background:var(--so-muted)}
+.sod-check-ok .sod-check-dot{background:var(--so-ok)}
+.sod-check-warn .sod-check-dot{background:var(--so-warn)}
+.sod-check-info .sod-check-dot{background:var(--so-accent-mid, var(--so-accent))}
 .sod-toolbox-tabs{display:flex;gap:4px;margin:0 0 10px}
 .sod-field-chip{font:11px var(--so-font-mono);padding:5px 8px;border:0;border-radius:var(--so-radius-sm);background:#fff;color:var(--so-ink);box-shadow:0 0 0 1px var(--sod-line);cursor:grab}
 .sod-field-chip:focus-visible{outline:2px solid var(--so-accent);outline-offset:1px}

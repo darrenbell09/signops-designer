@@ -34,6 +34,7 @@ export type CanvasState = {
   darkMode: DarkModeColors;
   zoom?: ZoomLevel;
   showFields?: boolean;
+  warnDarkLogo?: boolean;
 };
 
 function payloadOf(event: DragEvent): string {
@@ -236,6 +237,19 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
   if (selected) {
     const tag = block.type === "text" ? "Name & title" : block.type.charAt(0).toUpperCase() + block.type.slice(1);
     card.append(el("span", { class: "sod-block-tag", "aria-hidden": "true" }, tag));
+  }
+  if (block.type === "logo" && state.warnDarkLogo) {
+    card.append(
+      el(
+        "span",
+        {
+          class: "sod-logo-warn",
+          title: "Logo may disappear on dark backgrounds",
+          "aria-label": "Dark logo warning",
+        },
+        "!",
+      ),
+    );
   }
   const body = el("div", { class: "sod-block-body" });
   if (block.type === "logo" && !state.brand.logoUrl) {

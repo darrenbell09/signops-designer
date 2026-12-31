@@ -151,9 +151,11 @@ function renderBlock(block: Block, paint: Paint): string {
       const image = src
         ? `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.width}" style="display:block;border:0;width:${block.width}px;height:auto;${radius}" />`
         : `<span style="${style};font-weight:700">${escapeHtml(paint.brand.company)}</span>`;
+      // Dark mode: plate only the logo image when the brand mark is dark-on-transparent.
+      // Never stretch a light plate across the whole logo row — the row stays dark.
       const plated =
-        src && paint.appearance === "dark"
-          ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td style="background:${paint.brand.logoDarkOnTransparent ? LOGO_PLATE : DARK_SURFACE};padding:6px">${image}</td></tr></table>`
+        src && paint.appearance === "dark" && paint.brand.logoDarkOnTransparent
+          ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;display:inline-table"><tr><td style="background:${LOGO_PLATE};padding:4px;line-height:0;width:${block.width}px">${image}</td></tr></table>`
           : image;
       return wrapLink(block.href || block.style.link, plated, paint);
     }
