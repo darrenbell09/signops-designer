@@ -1,4 +1,13 @@
-import { createHistory, pushHistory, redo, snapshotVersion, undo, type HistoryState, type VersionRecord } from "../model/history.ts";
+import {
+  createHistory,
+  pushHistory,
+  redo,
+  sampleVersionHistory,
+  snapshotVersion,
+  undo,
+  type HistoryState,
+  type VersionRecord,
+} from "../model/history.ts";
 import { defaultDarkModeColors } from "../model/darkMode.ts";
 import { createColumn, createRow, findBlock, findColumn, findRow, firstBlockId } from "../model/layout.ts";
 import {
@@ -36,6 +45,7 @@ import { icon } from "./icons.ts";
 import { renderDeliverabilityPanel } from "./deliverabilityPanel.ts";
 import { renderInspector } from "./inspector.ts";
 import { shortcutLabel } from "./platform.ts";
+import { formatLocalTime } from "./time.ts";
 import { DEFAULT_ZOOM, type ZoomLevel } from "./zoom.ts";
 
 export type ClientPreview = "outlook-desktop" | "outlook-web" | "mobile";
@@ -87,7 +97,11 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   const person = options.person ?? SAMPLE_PERSON;
   let brand = { ...(options.brand ?? SAMPLE_BRAND) };
   let history: HistoryState = createHistory(options.document ? parseDocument(options.document) : blankDocument());
-  let versions: VersionRecord[] = [snapshotVersion(history.present, "Opened")];
+  let versions: VersionRecord[] = options.document
+    ? sampleVersionHistory(history.present)
+    : [snapshotVersion(history.present, "Opened", { status: "current", author: "Nia Voss" })];
+  let selectedVersionId: string | null = versions[0]?.id ?? null;
+  let galleryPick: string | null = STARTERS.some((item) => item.id === "classic") ? "starter:classic" : STARTERS[0] ? `starter:${STARTERS[0].id}` : null;
   let selectedId: string | null = firstBlockId(history.present.newMessage);
   let selectedRowId: string | null = null;
   let selectedColumnId: string | null = null;
@@ -138,19 +152,12 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   function render(): void {
     wrap.replaceChildren();
     wrap.append(topBar(), previewBar());
-    if (showGallery) {
-      wrap.append(gallery());
-      fitEditorPreviews(wrap, zoom, client === "mobile");
-      return;
-    }
-    if (showHistory) {
-      wrap.append(historyView());
-      return;
-    }
     wrap.append(mobileTabs());
     const grid = el("div", { class: "sod-grid", "data-pane": mobilePane });
     grid.append(toolbox(), canvas(), inspector());
     wrap.append(grid);
+    if (showGallery) wrap.append(gallery());
+    if (showHistory) wrap.append(historyView());
     fitEditorPreviews(wrap, zoom, client === "mobile");
     if (focusInline) {
       focusInline = false;
@@ -308,52 +315,115 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     return bar;
   }
 
+  function applyGalleryPick(): void {
+    const [kind, id] = (galleryPick ?? "").split(":");
+    if (kind === "layout") {
+      const preset = LAYOUT_PRESETS.find((item) => item.id === id);
+      if (!preset) return;
+      const next = cloneDocument(history.present);
+      const rows = preset.rows();
+      selectedId = firstBlockId(rows);
+      showGallery = false;
+      commit(withTree(next, variant, rows));
+      return;
+    }
+    const starter = STARTERS.find((item) => item.id === id) ?? STARTERS[0];
+    if (!starter) return;
+    history = createHistory({ ...cloneDocument(starter.document), name: starter.name });
+    versions = sampleVersionHistory(history.present);
+    selectedVersionId = versions[0]?.id ?? null;
+    selectedId = firstBlockId(history.present.newMessage);
+    showGallery = false;
+    render();
+  }
+
   function gallery(): HTMLElement {
-    const box = el("div");
-    box.append(el("p", { class: "sod-note sod-gallery-note" }, "Start from a layout or a finished starter. Previews use the current brand kit."));
+    const overlay = el("div", { class: "sod-modal", role: "dialog", "aria-modal": "true", "aria-label": "Choose a starting layout" });
+    const panel = el("div", { class: "sod-modal-panel" });
+    const head = el("div", { class: "sod-modal-head" });
+    head.append(el("h2", {}, "Choose a starting layout"));
+    const closeX = el("button", { class: "sod-modal-x", type: "button", "aria-label": "Close" }, "×");
+    const closeGallery = () => {
+      showGallery = false;
+      render();
+    };
+    closeX.addEventListener("click", closeGallery);
+    head.append(closeX);
+    const body = el("div", { class: "sod-modal-body" });
+    body.append(
+      el(
+        "p",
+        { class: "sod-note" },
+        `Rendered with the ${brand.company || brand.name} brand kit and ${person.display_name || "sample person"}. Example data.`,
+      ),
+    );
     const grid = el("div", { class: "sod-gallery" });
-    const blank = LAYOUT_PRESETS.find((preset) => preset.id === "blank") ?? LAYOUT_PRESETS[0];
-    if (blank) {
-      grid.append(galleryCard(blank.name, blank.blurb, blank.rows(), () => {
-        const next = cloneDocument(history.present);
-        const rows = blank.rows();
-        selectedId = firstBlockId(rows);
-        showGallery = false;
-        commit(withTree(next, variant, rows));
-      }));
+    for (const starter of STARTERS) {
+      const rows = variant === "reply" ? starter.document.reply : starter.document.newMessage;
+      const pick = `starter:${starter.id}`;
+      grid.append(
+        galleryCard(pick, starter.name, starter.blurb, rows, starter.id === "classic", () => {
+          galleryPick = pick;
+          render();
+        }),
+      );
     }
     for (const preset of LAYOUT_PRESETS) {
       if (preset.id === "blank") continue;
-      grid.append(galleryCard(preset.name, preset.blurb, preset.rows(), () => {
-        const next = cloneDocument(history.present);
-        const rows = preset.rows();
-        selectedId = firstBlockId(rows);
-        showGallery = false;
-        commit(withTree(next, variant, rows));
-      }));
+      const pick = `layout:${preset.id}`;
+      grid.append(
+        galleryCard(pick, preset.name, preset.blurb, preset.rows(), false, () => {
+          galleryPick = pick;
+          render();
+        }),
+      );
     }
-    for (const starter of STARTERS) {
-      if (starter.id === "blank") continue;
-      const rows = variant === "reply" ? starter.document.reply : starter.document.newMessage;
-      grid.append(galleryCard(starter.name, starter.blurb, rows, () => {
-        history = createHistory({ ...cloneDocument(starter.document), name: starter.name });
-        selectedId = firstBlockId(history.present.newMessage);
-        showGallery = false;
-        render();
-      }));
-    }
-    box.append(grid);
-    return box;
+    body.append(grid);
+    const footer = el("div", { class: "sod-modal-footer" });
+    const close = el("button", { class: "sod-btn", type: "button" }, "Close");
+    close.addEventListener("click", closeGallery);
+    const use = el("button", { class: "sod-btn primary", type: "button" }, "Use layout");
+    use.disabled = !galleryPick;
+    use.addEventListener("click", () => applyGalleryPick());
+    footer.append(close, use);
+    panel.append(head, body, footer);
+    overlay.append(panel);
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) closeGallery();
+    });
+    return overlay;
   }
 
-  function galleryCard(name: string, blurb: string, rows: LayoutRow[], use: () => void): HTMLElement {
-    const card = el("article", { class: "sod-card" });
+  function galleryCard(
+    id: string,
+    name: string,
+    blurb: string,
+    rows: LayoutRow[],
+    isDefault: boolean,
+    onPick: () => void,
+  ): HTMLElement {
+    const selected = galleryPick === id;
+    const card = el("article", { class: `sod-card${selected ? " is-selected" : ""}` });
+    card.setAttribute("aria-pressed", selected ? "true" : "false");
+    card.tabIndex = 0;
+    card.addEventListener("click", onPick);
+    card.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        onPick();
+      }
+    });
+    const head = el("div", { class: "sod-card-head" });
+    head.append(el("h3", {}, name));
+    if (isDefault) head.append(el("span", { class: "sod-badge sod-badge-ok" }, "Default"));
     const thumb = el("div", { class: "sod-thumb" });
-    thumb.innerHTML = renderRows(rows, { person, brand, variant: "newMessage" });
-    card.append(el("h3", {}, name), el("p", { class: "sod-note" }, blurb), thumb);
-    const button = el("button", { class: "sod-btn primary", type: "button" }, "Use layout");
-    button.addEventListener("click", use);
-    card.append(button);
+    thumb.innerHTML = renderRows(rows, {
+      person,
+      brand,
+      variant: "newMessage",
+      galleryPlaceholders: !brand.logoUrl || !person.photo_url,
+    });
+    card.append(head, el("p", { class: "sod-note" }, blurb), thumb);
     return card;
   }
 
@@ -631,27 +701,88 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   }
 
   function historyView(): HTMLElement {
-    const box = el("div", { class: "sod-history" });
-    const list = el("div", { class: "sod-pane left" });
-    list.append(el("p", { class: "sod-label" }, "HISTORY"));
+    const drawer = el("aside", { class: "sod-history-drawer", role: "dialog", "aria-label": "Version history" });
+    const head = el("div", { class: "sod-history-head" });
+    head.append(el("h2", {}, "Version history"));
+    const close = el("button", { class: "sod-btn", type: "button", "aria-label": "Close version history" }, "Close");
+    close.addEventListener("click", () => {
+      showHistory = false;
+      render();
+    });
+    head.append(close);
+    drawer.append(head);
+    const body = el("div", { class: "sod-history" });
+    const list = el("div", { class: "sod-history-list", role: "listbox", "aria-label": "Versions" });
     for (const version of versions) {
-      const btn = el("button", { class: "sod-layer", type: "button" }, `${version.label} · ${version.savedAt.slice(0, 16)}`);
+      const selected = selectedVersionId === version.id;
+      const btn = el("button", { class: "sod-layer", type: "button", role: "option" });
+      btn.setAttribute("aria-selected", selected ? "true" : "false");
+      const when = formatLocalTime(version.savedAt);
+      btn.append(
+        el("strong", {}, version.label),
+        el("span", { class: "sod-note" }, `${version.author ?? "IT admin"} · ${when}`),
+      );
+      if (version.status === "published") btn.append(el("span", { class: "sod-badge sod-badge-ok" }, "Published"));
+      if (version.status === "current") btn.append(el("span", { class: "sod-badge" }, "Current"));
       btn.addEventListener("click", () => {
-        history = createHistory(version.document);
-        showHistory = false;
+        selectedVersionId = version.id;
         render();
       });
       list.append(btn);
     }
-    const detail = el("div", { class: "sod-canvas" });
-    const back = el("button", { class: "sod-btn", type: "button" }, "Back");
-    back.addEventListener("click", () => {
-      showHistory = false;
-      render();
-    });
-    detail.append(back);
-    box.append(list, detail);
-    return box;
+    const detail = el("div", { class: "sod-history-detail" });
+    const selected = versions.find((item) => item.id === selectedVersionId) ?? versions[0];
+    if (selected) {
+      detail.append(el("p", { class: "sod-label" }, selected.label.toUpperCase()));
+      detail.append(
+        el("p", { class: "sod-note" }, `${selected.author ?? "IT admin"} · ${formatLocalTime(selected.savedAt)}`),
+      );
+      const thumb = el("div", { class: "sod-thumb sod-history-thumb" });
+      thumb.innerHTML = renderRows(selected.document.newMessage, { person, brand, variant: "newMessage" });
+      detail.append(thumb);
+      if (selected.summary?.length) {
+        const changes = el("ul", { class: "sod-history-summary" });
+        for (const line of selected.summary) changes.append(el("li", {}, line));
+        detail.append(changes);
+      }
+      const actions = el("div", { class: "sod-history-actions" });
+      const dupLabel = selected.status === "current" ? "Duplicate current draft" : "Duplicate this version";
+      const dup = el("button", { class: "sod-btn", type: "button" }, dupLabel);
+      dup.addEventListener("click", () => {
+        const copy = cloneDocument(selected.document);
+        copy.name = `${selected.document.name} copy`;
+        history = createHistory(copy);
+        versions = [snapshotVersion(copy, "Duplicated", { status: "current", author: "Nia Voss" }), ...versions];
+        selectedVersionId = versions[0]?.id ?? null;
+        selectedId = firstBlockId(copy.newMessage);
+        showHistory = false;
+        savedNote = "Duplicated version";
+        render();
+      });
+      actions.append(dup);
+      if (selected.status !== "current") {
+        const restore = el("button", { class: "sod-btn primary", type: "button" }, "Restore as draft");
+        restore.addEventListener("click", () => {
+          history = createHistory(selected.document);
+          versions = [
+            snapshotVersion(selected.document, "Restored", { status: "current", author: "Nia Voss", summary: [`Restored ${selected.label}`] }),
+            ...versions,
+          ];
+          selectedVersionId = versions[0]?.id ?? null;
+          selectedId = firstBlockId(selected.document.newMessage);
+          showHistory = false;
+          savedNote = "Restored version";
+          render();
+        });
+        actions.append(restore);
+      }
+      detail.append(actions);
+    } else {
+      detail.append(el("p", { class: "sod-note" }, "No versions yet."));
+    }
+    body.append(list, detail);
+    drawer.append(body);
+    return drawer;
   }
 
   const onKey = (event: KeyboardEvent) => {

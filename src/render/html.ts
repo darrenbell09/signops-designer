@@ -26,7 +26,12 @@ type Paint = {
   mobile: boolean;
   variantReply: boolean;
   darkColors: DarkModeColors;
+  galleryPlaceholders: boolean;
 };
+
+function mediaPlaceholder(label: string, width: number, height: number): string {
+  return `<span style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:${width}px;height:${height}px;border:1px dashed #9AA6A1;border-radius:4px;background:#F4F6F6;color:#5F6965;font:500 11px Arial, Helvetica, sans-serif">${escapeHtml(label)}</span>`;
+}
 
 function safeHex(value: string, fallback: string): string {
   return /^#[0-9A-Fa-f]{6}$/.test(value) ? value : fallback;
@@ -150,7 +155,9 @@ function renderBlock(block: Block, paint: Paint): string {
       const radius = block.radius ? `border-radius:${block.radius}px;` : "";
       const image = src
         ? `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.width}" style="display:block;border:0;width:${block.width}px;height:auto;${radius}" />`
-        : `<span style="${style};font-weight:700">${escapeHtml(paint.brand.company)}</span>`;
+        : paint.galleryPlaceholders
+          ? mediaPlaceholder("Logo", block.width, Math.max(24, Math.round(block.width * 0.45)))
+          : `<span style="${style};font-weight:700">${escapeHtml(paint.brand.company)}</span>`;
       // Dark mode: plate only the logo image when the brand mark is dark-on-transparent.
       // Never stretch a light plate across the whole logo row — the row stays dark.
       const plated =
@@ -165,7 +172,9 @@ function renderBlock(block: Block, paint: Paint): string {
       const radius = `border-radius:${block.radius}px;`;
       const body = src
         ? `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.size}" height="${block.size}" style="display:block;border:0;width:${block.size}px;height:${block.size}px;${radius}" />`
-        : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td align="center" valign="middle" width="${block.size}" height="${block.size}" style="background:${safeHex(paint.brand.primary, "#0B3D2E")};color:#FFFFFF;font-family:${safeFontStack(paint.brand.fontStack)};font-size:${Math.max(12, Math.round(block.size / 2.8))}px;font-weight:700;width:${block.size}px;height:${block.size}px;${radius}">${escapeHtml(initialsOf(paint.person.display_name))}</td></tr></table>`;
+        : paint.galleryPlaceholders
+          ? mediaPlaceholder("Photo", block.size, block.size)
+          : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td align="center" valign="middle" width="${block.size}" height="${block.size}" style="background:${safeHex(paint.brand.primary, "#0B3D2E")};color:#FFFFFF;font-family:${safeFontStack(paint.brand.fontStack)};font-size:${Math.max(12, Math.round(block.size / 2.8))}px;font-weight:700;width:${block.size}px;height:${block.size}px;${radius}">${escapeHtml(initialsOf(paint.person.display_name))}</td></tr></table>`;
       return wrapLink(block.href || block.style.link, body, paint);
     }
     case "text": {
@@ -283,6 +292,7 @@ export function renderRows(rows: LayoutRow[], options: RenderOptions): string {
     mobile: options.mobile === true,
     variantReply: options.variant === "reply",
     darkColors: resolveDarkModeColors(options.darkMode ?? defaultDarkModeColors(), options.brand),
+    galleryPlaceholders: options.galleryPlaceholders === true,
   };
   const surface = paint.appearance === "dark" ? DARK_SURFACE : LIGHT_SURFACE;
   const body = rows.map((row) => renderRow(row, paint)).join("");
