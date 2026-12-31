@@ -118,13 +118,6 @@ function personValue(person: Person, field: string, brand: BrandKit): string {
   return "";
 }
 
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0]?.[0] ?? "";
-  const second = parts[1]?.[0] ?? parts[0]?.[1] ?? "";
-  return `${first}${second}`.toUpperCase() || "?";
-}
-
 function imageSrc(source: "brand" | "person" | "custom", custom: string, paint: Paint, kind: "logo" | "photo"): string {
   if (source === "custom") return safeImageSrc(custom);
   if (kind === "logo" || source === "brand") return safeImageSrc(paint.brand.logoUrl);
@@ -151,30 +144,30 @@ function renderBlock(block: Block, paint: Paint): string {
   switch (block.type) {
     case "logo": {
       const src = imageSrc(block.source, block.src, paint, "logo");
+      if (!src) {
+        return paint.galleryPlaceholders
+          ? mediaPlaceholder("Logo", block.width, Math.max(24, Math.round(block.width * 0.45)))
+          : "";
+      }
       const alt = escapeHtml(block.alt || paint.brand.company);
       const radius = block.radius ? `border-radius:${block.radius}px;` : "";
-      const image = src
-        ? `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.width}" style="display:block;border:0;width:${block.width}px;height:auto;${radius}" />`
-        : paint.galleryPlaceholders
-          ? mediaPlaceholder("Logo", block.width, Math.max(24, Math.round(block.width * 0.45)))
-          : `<span style="${style};font-weight:700">${escapeHtml(paint.brand.company)}</span>`;
+      const image = `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.width}" style="display:block;border:0;width:${block.width}px;height:auto;${radius}" />`;
       // Dark mode: plate only the logo image when the brand mark is dark-on-transparent.
       // Never stretch a light plate across the whole logo row — the row stays dark.
       const plated =
-        src && paint.appearance === "dark" && paint.brand.logoDarkOnTransparent
+        paint.appearance === "dark" && paint.brand.logoDarkOnTransparent
           ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;display:inline-table"><tr><td style="background:${LOGO_PLATE};padding:4px;line-height:0;width:${block.width}px">${image}</td></tr></table>`
           : image;
       return wrapLink(block.href || block.style.link, plated, paint);
     }
     case "photo": {
       const src = imageSrc(block.source, block.src, paint, "photo");
+      if (!src) {
+        return paint.galleryPlaceholders ? mediaPlaceholder("Photo", block.size, block.size) : "";
+      }
       const alt = escapeHtml(block.alt || paint.person.display_name);
       const radius = `border-radius:${block.radius}px;`;
-      const body = src
-        ? `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.size}" height="${block.size}" style="display:block;border:0;width:${block.size}px;height:${block.size}px;${radius}" />`
-        : paint.galleryPlaceholders
-          ? mediaPlaceholder("Photo", block.size, block.size)
-          : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td align="center" valign="middle" width="${block.size}" height="${block.size}" style="background:${safeHex(paint.brand.primary, "#0B3D2E")};color:#FFFFFF;font-family:${safeFontStack(paint.brand.fontStack)};font-size:${Math.max(12, Math.round(block.size / 2.8))}px;font-weight:700;width:${block.size}px;height:${block.size}px;${radius}">${escapeHtml(initialsOf(paint.person.display_name))}</td></tr></table>`;
+      const body = `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.size}" height="${block.size}" style="display:block;border:0;width:${block.size}px;height:${block.size}px;${radius}" />`;
       return wrapLink(block.href || block.style.link, body, paint);
     }
     case "text": {
@@ -257,8 +250,13 @@ function boxCss(background: string, borderWidth: number, borderColor: string, pa
   return parts.join(";");
 }
 
+function columnHasContent(column: LayoutColumn, paint: Paint): boolean {
+  return column.blocks.some((block) => Boolean(renderBlock(block, paint)));
+}
+
 function renderColumn(column: LayoutColumn, paint: Paint, widthPx: number): string {
   const blocks = column.blocks.map((block) => renderBlock(block, paint)).filter(Boolean);
+  if (!blocks.length) return "";
   const inner = blocks
     .map((html, index) => `<tr><td style="padding-top:${index === 0 ? 0 : 2}px">${html}</td></tr>`)
     .join("");
@@ -268,19 +266,26 @@ function renderColumn(column: LayoutColumn, paint: Paint, widthPx: number): stri
 
 function renderRow(row: LayoutRow, paint: Paint): string {
   if (hidden(row.visibility, paint)) return "";
-  const gapTotal = row.gap * Math.max(0, row.columns.length - 1);
+  // Drop image (and other) columns that render nothing so sent/preview HTML has no empty <td>.
+  const columns = row.columns.filter((column) => columnHasContent(column, paint));
+  if (!columns.length) return "";
+  const gapTotal = row.gap * Math.max(0, columns.length - 1);
   const usable = TABLE_WIDTH - gapTotal;
+  const totalWeight = columns.reduce((sum, column) => sum + column.width, 0) || 100;
   const cells: string[] = [];
-  const widths = row.columns.map((column) => Math.max(24, Math.round((usable * column.width) / 100)));
+  const widths = columns.map((column) => Math.max(24, Math.round((usable * column.width) / totalWeight)));
   const drift = usable - widths.reduce((sum, width) => sum + width, 0);
   if (widths.length) widths[widths.length - 1] = Math.max(24, (widths[widths.length - 1] ?? 24) + drift);
-  row.columns.forEach((column, index) => {
+  columns.forEach((column, index) => {
     const widthPx = widths[index] ?? 24;
-    cells.push(renderColumn(column, paint, widthPx));
-    if (index < row.columns.length - 1 && row.gap > 0) {
+    const cell = renderColumn(column, paint, widthPx);
+    if (!cell) return;
+    if (cells.length && row.gap > 0) {
       cells.push(`<td width="${row.gap}" style="width:${row.gap}px;font-size:0;line-height:0">\u00a0</td>`);
     }
+    cells.push(cell);
   });
+  if (!cells.length) return "";
   return `<tr><td valign="${row.valign}" style="${boxCss(row.background, row.borderWidth, row.borderColor, row.spacing.padding, row.spacing.margin, paint)}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${TABLE_WIDTH}" style="border-collapse:collapse;width:${TABLE_WIDTH}px"><tr>${cells.join("")}</tr></table></td></tr>`;
 }
 

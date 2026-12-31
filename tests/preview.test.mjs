@@ -80,7 +80,7 @@ test("sample logo renders as an image and the divider keeps a visible rule", () 
   assert.match(html, /<img src="\.\/assets\/logo\.svg"/);
   assert.match(html, /width="52"/);
   assert.match(html, /border-top:2px solid #0B3D2E/);
-  assert.match(html, />NV</);
+  assert.doesNotMatch(html, />NV</);
   assert.match(html, /aria-label="LinkedIn"/);
   assert.match(html, /src="\.\/assets\/social\/brand\/linkedin\.png"/);
   assert.match(html, /<tr><td style="padding-right:6px"><a href="https:\/\/www\.linkedin\.com\/in\/example"/);
@@ -88,11 +88,26 @@ test("sample logo renders as an image and the divider keeps a visible rule", () 
   assert.match(html, /See this quarter/);
 });
 
-test("missing photo falls back to initials", () => {
+test("missing photo omits the image column instead of initials", () => {
   const { html } = renderSignature({
     document: starterById("rail"),
     person: { ...SAMPLE_PERSON, photo_url: "" },
     brand: SAMPLE_BRAND,
   });
-  assert.match(html, />NV</);
+  assert.doesNotMatch(html, />NV</);
+  assert.doesNotMatch(html, /<img[^>]*height="76"/);
+  assert.match(html, /Nia Voss/);
+  // Surviving text column spans the full signature width (no reserved empty photo slot).
+  assert.match(html, /width="320"/);
+});
+
+test("photo present keeps the image column", () => {
+  const { html } = renderSignature({
+    document: starterById("rail"),
+    person: { ...SAMPLE_PERSON, photo_url: "https://brightharbor.example/nia.png" },
+    brand: SAMPLE_BRAND,
+  });
+  assert.match(html, /nia\.png/);
+  assert.match(html, /width="76"/);
+  assert.match(html, /Nia Voss/);
 });
