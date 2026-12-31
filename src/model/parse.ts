@@ -114,7 +114,7 @@ export function parseBlock(value: unknown): Block {
         href: asString(raw.href),
         source: isImageSource(raw.source) ? raw.source : "brand",
         src: asString(raw.src),
-        radius: clampInt(raw.radius, 0, 40, 0),
+        radius: clampInt(raw.radius, 0, 999, 0),
         alt: asString(raw.alt),
       };
     case "photo":
@@ -124,7 +124,7 @@ export function parseBlock(value: unknown): Block {
         size: clampInt(raw.size, 32, 128, 64),
         source: isImageSource(raw.source) ? raw.source : "person",
         src: asString(raw.src),
-        radius: clampInt(raw.radius, 0, 64, 0),
+        radius: clampInt(raw.radius, 0, 999, 0),
         alt: asString(raw.alt),
         href: asString(raw.href),
       };

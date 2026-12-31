@@ -113,7 +113,10 @@ function spacingPreset(padding: number, onPick: (padding: number) => void): HTML
 }
 
 function upload(onFile: (dataUrl: string) => void): HTMLElement {
-  const input = el("input", { type: "file", accept: "image/png,image/jpeg,image/gif,image/webp", "aria-label": "Upload image" });
+  const wrap = el("div", { class: "sod-upload" });
+  const input = el("input", { type: "file", accept: "image/png,image/jpeg,image/gif,image/webp", "aria-label": "Upload image", class: "sod-upload-input" });
+  const button = el("button", { class: "sod-btn sod-upload-btn", type: "button" }, "Upload image");
+  button.addEventListener("click", () => input.click());
   input.addEventListener("change", () => {
     const file = input.files?.[0];
     if (!file) return;
@@ -123,7 +126,23 @@ function upload(onFile: (dataUrl: string) => void): HTMLElement {
     });
     reader.readAsDataURL(file);
   });
-  return input;
+  wrap.append(button, input);
+  return wrap;
+}
+
+function logoWidthPreset(width: number, onPick: (width: number) => void): HTMLElement {
+  const presets = [48, 72, 120] as const;
+  const current = presets.includes(width as (typeof presets)[number]) ? String(width) : String(presets.reduce((best, n) => Math.abs(n - width) < Math.abs(best - width) ? n : best, presets[0]));
+  return segment(presets.map(String), current, (label) => onPick(Number(label)));
+}
+
+function shapePreset(radius: number, onPick: (radius: number) => void): HTMLElement {
+  const presets: [string, number][] = [["Square", 0], ["Rounded", 8], ["Circle", 999]];
+  const current = radius >= 40 ? "Circle" : radius >= 4 ? "Rounded" : "Square";
+  return segment(presets.map(([label]) => label), current, (label) => {
+    const hit = presets.find(([name]) => name === label);
+    if (hit) onPick(hit[1]);
+  });
 }
 
 export function renderInspector(
@@ -228,12 +247,13 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
       body.append(field("Source", segment(["brand", "person", "custom"], selected.source, (source) => {
         if (source === "brand" || source === "person" || source === "custom") actions.patchBlock(selected.id, { source });
       })));
-      body.append(field("Image URL", textInput(selected.src, (src) => actions.patchBlock(selected.id, { src, source: "custom" }))));
       body.append(field("Upload", upload((src) => actions.patchBlock(selected.id, { src, source: "custom" }))));
-      body.append(slider(selected.type === "logo" ? "Width" : "Size", selected.type === "logo" ? selected.width : selected.size, 32, 160, (value) => {
-        actions.patchBlock(selected.id, selected.type === "logo" ? { width: value } : { size: value });
-      }));
-      body.append(slider("Radius", selected.radius, 0, 40, (radius) => actions.patchBlock(selected.id, { radius })));
+      if (selected.type === "logo") {
+        body.append(field("Width", logoWidthPreset(selected.width, (width) => actions.patchBlock(selected.id, { width }))));
+      } else {
+        body.append(field("Size", logoWidthPreset(selected.size, (size) => actions.patchBlock(selected.id, { size }))));
+      }
+      body.append(field("Shape", shapePreset(selected.radius, (radius) => actions.patchBlock(selected.id, { radius }))));
       body.append(field("Alt text", textInput(selected.alt, (alt) => actions.patchBlock(selected.id, { alt }))));
       body.append(field("Image link", textInput(selected.href, (href) => actions.patchBlock(selected.id, { href }))));
     }

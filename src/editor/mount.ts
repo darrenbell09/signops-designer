@@ -200,22 +200,10 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       history = redo(history);
       render();
     });
-    const layouts = el("button", { class: "sod-btn", type: "button" }, "Browse layouts");
-    layouts.addEventListener("click", () => {
-      showGallery = true;
-      showHistory = false;
-      render();
-    });
     const historyBtn = el("button", { class: "sod-btn", type: "button" }, "Version history");
     historyBtn.addEventListener("click", () => {
       showHistory = true;
       showGallery = false;
-      render();
-    });
-    const checksBtn = el("button", { class: "sod-btn", type: "button" }, "Checks");
-    checksBtn.addEventListener("click", () => {
-      showChecks = !showChecks;
-      mobilePane = "style";
       render();
     });
     const sendTest = el("button", { class: "sod-btn", type: "button" }, "Send test to me");
@@ -234,16 +222,30 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     saveBtn.addEventListener("click", persist);
     actions.append(modeTrack, undoBtn, redoBtn);
     if (savedNote) actions.append(el("span", { class: "sod-save-note", role: "status" }, savedNote));
-    else actions.append(el("span", { class: "sod-save-note", role: "status" }, "Draft"));
-    actions.append(historyBtn, layouts, checksBtn, sendTest, saveBtn);
+    actions.append(historyBtn, sendTest, saveBtn);
     bar.append(titleWrap, actions);
     return bar;
   }
 
   function previewBar(): HTMLElement {
     const bar = el("div", { class: "sod-bar" });
-    const previewAs = el("div", { class: "sod-preview-as" });
-    previewAs.append(document.createTextNode("Preview as "), el("strong", {}, person.display_name || person.email));
+    const left = el("div", { class: "sod-bar-group" });
+    const previewAs = el("button", {
+      class: "sod-preview-as",
+      type: "button",
+      "aria-haspopup": "listbox",
+      "aria-label": `Preview as ${person.display_name || person.email}`,
+    });
+    const label = person.display_name
+      ? `${person.display_name}${person.job_title ? ` · ${person.job_title}` : ""}`
+      : person.email;
+    previewAs.append(
+      el("span", { class: "sod-preview-as-label" }, "Preview as"),
+      el("strong", {}, label),
+      el("span", { class: "sod-preview-as-chevron", "aria-hidden": "true" }, "▾"),
+    );
+    previewAs.title = "Person picker is wired by the host console.";
+    previewAs.disabled = true;
     const variantTrack = el("div", { class: "sod-tabs sod-tab-track", role: "radiogroup", "aria-label": "Message type" });
     for (const [id, label] of [["newMessage", "New email"], ["reply", "Reply"]] as const) {
       const btn = el("button", { class: "sod-tab", type: "button" }, label);
@@ -255,6 +257,8 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       });
       variantTrack.append(btn);
     }
+    left.append(previewAs, variantTrack);
+    const right = el("div", { class: "sod-bar-group" });
     const clientTrack = el("div", { class: "sod-tabs sod-tab-track", role: "radiogroup", "aria-label": "Client preview" });
     for (const [id, label] of [["outlook-desktop", "Outlook desktop"], ["outlook-web", "Outlook web"], ["mobile", "Mobile"]] as const) {
       const btn = el("button", { class: "sod-tab", type: "button" }, label);
@@ -281,7 +285,8 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       showFields = !showFields;
       render();
     });
-    bar.append(previewAs, variantTrack, clientTrack, themeTrack, fieldsBtn);
+    right.append(clientTrack, themeTrack, fieldsBtn);
+    bar.append(left, right);
     return bar;
   }
 

@@ -101,7 +101,8 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   stage.append(mail);
   pane.append(stage);
   if (!state.mobile && actions.setZoom) {
-    const zoomBar = el("div", { class: "sod-zoom-bar sod-tab-track", role: "group", "aria-label": "Canvas zoom" });
+    const zoomBar = el("div", { class: "sod-zoom-float sod-tab-track", role: "group", "aria-label": "Canvas zoom" });
+    zoomBar.append(el("span", { class: "sod-zoom-label" }, "Zoom"));
     for (const level of [...ZOOM_LEVELS, "fit"] as ZoomLevel[]) {
       const label = level === "fit" ? "Fit" : `${level}%`;
       const btn = el("button", { class: "sod-tab", type: "button" }, label);
