@@ -8,6 +8,7 @@ describe("OWA designer batch", () => {
   it("makes the template title inline-editable and prompts for placeholder names", () => {
     const mount = readFileSync(new URL("../src/editor/mount.ts", import.meta.url), "utf8");
     assert.match(mount, /sod-name-input/);
+    assert.match(mount, /maxlength: "200"/);
     assert.match(mount, /Click to rename/);
     assert.match(mount, /Name this template/);
     assert.match(mount, /isPlaceholderName/);
@@ -16,6 +17,8 @@ describe("OWA designer batch", () => {
     assert.match(mount, /options\.published === true/);
     assert.match(mount, /onClassic\?:/);
     assert.match(mount, /options\.onClose\?\.\(\)/);
+    // Publish keeps its visible label; an upward data-hint tooltip clips under .sod-root overflow.
+    assert.doesNotMatch(mount, /"data-hint": "Publish"/);
     assert.equal(isPlaceholderName("New template"), true);
     assert.equal(isPlaceholderName("Signature"), true);
     assert.equal(isPlaceholderName("Classic details"), false);

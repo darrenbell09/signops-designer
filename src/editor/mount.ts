@@ -233,7 +233,8 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     const sendTest = el("button", { class: "sod-btn", type: "button" }, "Send test to me");
     sendTest.disabled = true;
     sendTest.title = "Send test needs a wired SignOps endpoint.";
-    const saveBtn = el("button", { class: "sod-btn primary", type: "button", "aria-label": "Publish", "data-hint": "Publish", "data-key": shortcutLabel("S") }, "Publish");
+    // No data-hint: the label is already "Publish", and an upward tooltip is clipped by .sod-root overflow.
+    const saveBtn = el("button", { class: "sod-btn primary", type: "button", "aria-label": "Publish", "data-key": shortcutLabel("S") }, "Publish");
     saveBtn.addEventListener("click", () => publish());
     actions.append(modeTrack, undoBtn, redoBtn);
     if (savedNote) actions.append(el("span", { class: "sod-save-note", role: "status" }, savedNote));
@@ -814,7 +815,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       });
       return title;
     }
-    const input = el("input", { class: "sod-name-input", type: "text", "aria-label": "Template name" });
+    const input = el("input", {
+      class: "sod-name-input", type: "text", "aria-label": "Template name", maxlength: "200",
+    });
     input.value = history.present.name;
     const commitName = () => {
       const next = input.value.trim() || history.present.name;
@@ -870,7 +873,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     head.append(el("h2", {}, "Name this template"));
     const body = el("div", { class: "sod-modal-body" });
     body.append(el("p", { class: "sod-note" }, "Give this template a name before publishing."));
-    const input = el("input", { class: "sod-name-input", type: "text", "aria-label": "Template name" });
+    const input = el("input", {
+      class: "sod-name-input", type: "text", "aria-label": "Template name", maxlength: "200",
+    });
     input.value = isPlaceholderName(history.present.name) ? "" : history.present.name;
     input.placeholder = "Template name";
     body.append(input);
