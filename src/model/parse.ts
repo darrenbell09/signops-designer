@@ -146,7 +146,7 @@ export function parseBlock(value: unknown): Block {
         type,
         networks: parseSocialItems(raw.networks),
         iconStyle: parseSocialIconStyle(raw.iconStyle),
-        size: clampInt(raw.size, 16, 36, 22),
+        size: clampInt(raw.size, 16, 36, 26),
         color: isBrandColor(raw.color) ? raw.color : "primary",
         iconGap: clampInt(raw.iconGap, 0, 16, 6),
       };

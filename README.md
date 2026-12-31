@@ -26,6 +26,8 @@ npm run demo
 
 The prototype is a static site. You can also copy `dist/` to any host that serves files. No backend is required. Asset paths are relative, so the same `dist/` folder works at a domain root or in a subdirectory. Signature HTML points social icons at `./assets/social/`. When a signature is sent, rewrite those paths to absolute https URLs on the host that serves the PNG files. Outlook desktop needs those hosted images.
 
+Brand social icons (`assets/social/brand/*.png`) are @2x tiles (~26px rendered): white fill, light edge, glyph centered. They stay readable when a client paints a dark message pane and strips CSS. Rebuild them with `python3 scripts/raster-brand-tiles.py` (Pillow) after editing `assets/social/glyphs/brand/`. Mono and badge sets are unchanged and still swap or recolor for dark preview.
+
 On a phone-width screen the console stacks the signature cards, and the designer switches between Blocks, Canvas, and Style.
 
 ## Embed the designer

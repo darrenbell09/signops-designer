@@ -3,13 +3,13 @@ import {
   URL_TOKENS,
   addSocialItem,
   isHttpsUrl,
-  isSocialNetwork,
   moveSocialItem,
   networkInfo,
   patchSocialItem,
   removeSocialItem,
 } from "../model/social.ts";
 import type { BrandColor, BrandKit, SocialBlock, SocialItem } from "../model/types.ts";
+import { brandSocialIconSrc } from "../render/social.ts";
 import { el } from "./dom.ts";
 
 type Patch = (networks: SocialItem[]) => void;
@@ -106,16 +106,8 @@ export function renderSocialInspector(
   pane.append(el("p", { class: "sod-note" }, "An icon stays hidden until its profile field or https URL has a link."));
   for (const item of block.networks) pane.append(itemRow(item, block.networks, patchNetworks));
 
-  const add = el("div", { class: "sod-social-add" });
-  const select = el("select", { "aria-label": "Network to add" });
-  for (const network of SOCIAL_NETWORKS) select.append(el("option", { value: network.id }, network.label));
-  const button = el("button", { class: "sod-btn", type: "button" }, "Add network");
-  button.addEventListener("click", () => {
-    if (!isSocialNetwork(select.value)) return;
-    patchNetworks(addSocialItem(block.networks, select.value));
-  });
-  add.append(select, button);
-  pane.append(add);
+  pane.append(el("p", { class: "sod-label" }, "ADD NETWORK"));
+  pane.append(networkPicker(block.networks, patchNetworks));
 
   pane.append(field("Icon style", segment(["Brand", "Mono", "Circle", "Square"], styleLabel(block.iconStyle), (value) => {
     if (value === "Brand") patchBlock({ iconStyle: "brand" });
@@ -124,6 +116,35 @@ export function renderSocialInspector(
     if (value === "Square") patchBlock({ iconStyle: "badge-square" });
   })));
   pane.append(field("Icon color", swatches(brand, block.color, (color) => patchBlock({ color }))));
+}
+
+function networkPicker(items: SocialItem[], patch: Patch): HTMLElement {
+  const used = new Set(items.map((item) => item.network));
+  const grid = el("div", { class: "sod-social-picker", role: "group", "aria-label": "Add network" });
+  for (const network of SOCIAL_NETWORKS) {
+    const added = used.has(network.id);
+    const btn = el("button", {
+      class: `sod-social-pick${added ? " is-added" : ""}`,
+      type: "button",
+      "aria-label": added ? `${network.label} already added` : `Add ${network.label}`,
+    });
+    if (added) btn.disabled = true;
+    const icon = el("img", {
+      class: "sod-social-pick-icon",
+      src: brandSocialIconSrc(network.id),
+      alt: "",
+      width: "26",
+      height: "26",
+      decoding: "async",
+    });
+    const label = el("span", { class: "sod-social-pick-label" }, network.label);
+    btn.append(icon, label);
+    if (!added) {
+      btn.addEventListener("click", () => patch(addSocialItem(items, network.id)));
+    }
+    grid.append(btn);
+  }
+  return grid;
 }
 
 function styleLabel(style: SocialBlock["iconStyle"]): string {

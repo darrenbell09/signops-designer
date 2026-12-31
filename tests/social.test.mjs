@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   SAMPLE_BRAND,
   SAMPLE_PERSON,
@@ -10,12 +13,30 @@ import {
 } from "../dist/signops-designer.mjs";
 import { LAYOUT_PRESETS } from "../src/model/presets.ts";
 import {
+  SOCIAL_NETWORKS,
   addSocialItem,
   createSocialItem,
   moveSocialItem,
   parseSocialItems,
   removeSocialItem,
 } from "../src/model/social.ts";
+import { brandSocialIconSrc } from "../src/render/social.ts";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+const EXPECTED_NETWORK_LABELS = {
+  linkedin: "LinkedIn",
+  x: "X",
+  github: "GitHub",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  youtube: "YouTube",
+  tiktok: "TikTok",
+  threads: "Threads",
+  bluesky: "Bluesky",
+  mastodon: "Mastodon",
+  website: "Website",
+};
 
 function socialDocument(networks, iconStyle = "brand") {
   const doc = starterById("classic");
@@ -104,5 +125,57 @@ test("badge styles render a white icon on a colored cell", () => {
   });
   assert.match(html, /src="\.\/assets\/social\/white\/linkedin\.png"/);
   assert.match(html, /background:#121715/);
-  assert.match(html, /width="14"/);
+  assert.match(html, /width="16"/);
+});
+
+test("brand icons keep the tiled brand PNG in dark appearance", () => {
+  const doc = socialDocument([
+    createSocialItem("x"),
+    createSocialItem("website"),
+    createSocialItem("linkedin"),
+  ], "brand");
+  const { html } = renderSignature({
+    document: doc,
+    person: SAMPLE_PERSON,
+    brand: SAMPLE_BRAND,
+    appearance: "dark",
+  });
+  assert.match(html, /src="\.\/assets\/social\/brand\/x\.png"/);
+  assert.match(html, /src="\.\/assets\/social\/brand\/website\.png"/);
+  assert.match(html, /src="\.\/assets\/social\/brand\/linkedin\.png"/);
+  assert.doesNotMatch(html, /social\/white\/(?:x|website)\.png/);
+});
+
+test("brand tile PNGs exist at @2x dimensions", () => {
+  const brandDir = join(ROOT, "demo/assets/social/brand");
+  const files = readdirSync(brandDir).filter((name) => name.endsWith(".png"));
+  assert.ok(files.length >= 11, "expected the full brand icon set");
+  for (const name of files) {
+    const buf = readFileSync(join(brandDir, name));
+    assert.equal(buf[0], 0x89);
+    assert.equal(buf[1], 0x50);
+    // IHDR width/height are big-endian at bytes 16..23 for a standard PNG.
+    const width = buf.readUInt32BE(16);
+    const height = buf.readUInt32BE(20);
+    assert.equal(width, 52, name);
+    assert.equal(height, 52, name);
+  }
+});
+
+test("social network picker labels are full title-case names", () => {
+  assert.equal(SOCIAL_NETWORKS.length, Object.keys(EXPECTED_NETWORK_LABELS).length);
+  for (const network of SOCIAL_NETWORKS) {
+    assert.equal(network.label, EXPECTED_NETWORK_LABELS[network.id], network.id);
+    assert.match(network.label, /^[A-Z0-9]/);
+    assert.doesNotMatch(network.label, /^(link|webs|gith|yout|face)$/i);
+    assert.match(brandSocialIconSrc(network.id), new RegExp(`/brand/${network.id}\\.png$`));
+  }
+  const css = readFileSync(join(ROOT, "src/editor/css.ts"), "utf8");
+  assert.match(css, /\.sod-social-picker\{/);
+  assert.match(css, /minmax\(76px/);
+  assert.match(css, /white-space:normal/);
+  const inspector = readFileSync(join(ROOT, "src/editor/socialInspector.ts"), "utf8");
+  assert.match(inspector, /sod-social-pick-label/);
+  assert.match(inspector, /network\.label/);
+  assert.doesNotMatch(inspector, /n\.slice\(0,\s*4\)|n\[:4\]/);
 });

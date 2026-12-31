@@ -12,8 +12,6 @@ import type {
 } from "../model/types.ts";
 import { escapeHtml, safeUrl } from "../sanitize/html.ts";
 
-const DARK_BRANDS = new Set(["x", "github", "tiktok", "threads"]);
-
 function safeHex(value: string, fallback: string): string {
   return /^#[0-9A-Fa-f]{6}$/.test(value) ? value : fallback;
 }
@@ -97,12 +95,17 @@ function monoFolder(color: BrandColor, appearance: RenderAppearance): string {
   return color;
 }
 
+export function brandSocialIconSrc(network: SocialItem["network"]): string {
+  // Brand PNGs bake a white rounded tile into the image, so the same asset
+  // stays readable on light and dark panes (no CSS / white-variant swap).
+  return `./assets/social/brand/${network}.png`;
+}
+
 export function socialIconSrc(item: SocialItem, block: SocialBlock, appearance: RenderAppearance): string {
   const network = item.network;
   switch (block.iconStyle) {
     case "brand":
-      if (appearance === "dark" && (DARK_BRANDS.has(network) || network === "website")) return `./assets/social/white/${network}.png`;
-      return `./assets/social/brand/${network}.png`;
+      return brandSocialIconSrc(network);
     case "mono":
       return `./assets/social/mono/${monoFolder(block.color, appearance)}/${network}.png`;
     case "badge-circle":
