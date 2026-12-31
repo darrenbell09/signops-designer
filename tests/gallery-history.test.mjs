@@ -3,11 +3,13 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 describe("gallery and version history", () => {
-  it("opens a modal gallery with starters and layouts tabs", () => {
+  it("opens one gallery grid of starters and layouts", () => {
     const mount = readFileSync(new URL("../src/editor/mount.ts", import.meta.url), "utf8");
     assert.match(mount, /Choose a starting layout/);
-    assert.match(mount, /galleryTab: "starters" \| "layouts"/);
-    assert.match(mount, /Start blank/);
+    assert.match(mount, /starter:/);
+    assert.match(mount, /layout:/);
+    assert.doesNotMatch(mount, /galleryTab/);
+    assert.doesNotMatch(mount, /Start blank/);
     assert.match(mount, /Use layout/);
     const css = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
     assert.match(css, /\.sod-modal\{/);
@@ -19,8 +21,14 @@ describe("gallery and version history", () => {
     assert.match(history, /export function sampleVersionHistory/);
     assert.match(history, /status\?: "draft" \| "published" \| "current"/);
     const mount = readFileSync(new URL("../src/editor/mount.ts", import.meta.url), "utf8");
-    assert.match(mount, /Restore \$\{selected\.label\} as draft/);
-    assert.match(mount, /Duplicate \$\{selected\.label\}/);
+    assert.match(mount, /Restore as draft/);
+    assert.match(mount, /Duplicate current draft/);
+    assert.match(mount, /selected\.status !== "current"/);
+    assert.match(mount, /formatLocalTime/);
+    assert.doesNotMatch(mount, /relativeTime/);
     assert.match(mount, /sampleVersionHistory/);
+    const time = readFileSync(new URL("../src/editor/time.ts", import.meta.url), "utf8");
+    assert.match(time, /toLocaleString/);
+    assert.doesNotMatch(time, /timeZone:\s*"UTC"/);
   });
 });
