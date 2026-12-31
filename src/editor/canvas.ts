@@ -1,5 +1,4 @@
 import { rowFromBlocks } from "../model/layout.ts";
-import { FIELD_TOKENS } from "../model/tokens.ts";
 import type { Block, BrandKit, DarkModeColors, DropTarget, LayoutRow, Person, RenderAppearance } from "../model/types.ts";
 import { renderRows } from "../render/html.ts";
 import { el } from "./dom.ts";
@@ -204,10 +203,13 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
     event.dataTransfer?.setData("text/plain", `block:${block.id}`);
     card.classList.add("dragging");
     card.closest(".sod-root")?.classList.add("sod-dragging");
+    window.getSelection()?.removeAllRanges();
   });
   card.addEventListener("dragend", () => {
     card.classList.remove("dragging");
     card.closest(".sod-root")?.classList.remove("sod-dragging");
+    window.getSelection()?.removeAllRanges();
+    actions.selectBlock("");
   });
   card.setAttribute("role", "button");
   card.setAttribute("aria-label", `${block.type} block`);
@@ -255,20 +257,6 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
     });
     edit.addEventListener("blur", () => actions.commitText(block.id, edit.textContent ?? ""));
     body.append(edit);
-    const tokens = el("div", { class: "sod-tokens sod-inline-tokens" });
-    for (const token of FIELD_TOKENS.slice(0, 4)) {
-      const chip = el("button", { class: "sod-token", type: "button" }, `{{${token.key}}}`);
-      chip.addEventListener("mousedown", (event) => event.preventDefault());
-      chip.addEventListener("click", (event) => {
-        event.stopPropagation();
-        const next = `${edit.textContent ?? ""}{{${token.key}}}`;
-        edit.textContent = next;
-        actions.draftText(block.id, next);
-        edit.focus();
-      });
-      tokens.append(chip);
-    }
-    body.append(tokens);
   } else {
     body.innerHTML = renderRows([rowFromBlocks([block])], {
       person: state.person,
@@ -290,22 +278,14 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
     });
     return btn;
   };
-  const colLeft = el("button", { type: "button", "aria-label": "Move to column left", "data-hint": "Column left" }, "◀");
-  colLeft.addEventListener("click", (event) => {
-    event.stopPropagation();
-    actions.shiftColumn(block.id, -1);
-  });
-  const colRight = el("button", { type: "button", "aria-label": "Move to column right", "data-hint": "Column right" }, "▶");
-  colRight.addEventListener("click", (event) => {
-    event.stopPropagation();
-    actions.shiftColumn(block.id, 1);
-  });
   mini.append(
-    action("Move up", "up", () => actions.moveBlock(block.id, -1)),
-    action("Move down", "down", () => actions.moveBlock(block.id, 1)),
-    colLeft,
-    colRight,
-    action("Duplicate", "copy", () => actions.duplicate(block.id)),
+    action("Move up", "up", () => actions.moveBlock(block.id, -1), "Alt+↑"),
+    action("Move down", "down", () => actions.moveBlock(block.id, 1), "Alt+↓"),
+  );
+  mini.append(
+    action("Move up", "up", () => actions.moveBlock(block.id, -1), "Alt+↑"),
+    action("Move down", "down", () => actions.moveBlock(block.id, 1), "Alt+↓"),
+    action("Duplicate", "copy", () => actions.duplicate(block.id), "⌘D"),
     action("Delete", "trash", () => actions.remove(block.id), "Del"),
   );
   if (block.type === "text" || block.type === "legal") {

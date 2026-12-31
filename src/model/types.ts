@@ -232,7 +232,7 @@ export type Person = {
 export type FieldToken = {
   key: keyof Person | "brand_name" | "website_url";
   label: string;
-  group: "employee" | "brand";
+  group: "employee" | "social" | "brand";
 };
 
 export type RenderVariant = "newMessage" | "reply";
