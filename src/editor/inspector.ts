@@ -5,6 +5,7 @@ import type {
   BrandColor,
   BrandKit,
   DarkModeColors,
+  FieldToken,
   LayoutColumn,
   LayoutRow,
   WidthPreset,
@@ -22,6 +23,7 @@ export type InspectorActions = {
   patchColumn: (id: string, patch: Partial<LayoutColumn>) => void;
   setPreset: (rowId: string, preset: WidthPreset) => void;
   addColumn: (rowId: string) => void;
+  shiftColumn?: (blockId: string, delta: number) => void;
   moveRow: (rowId: string, delta: number) => void;
   duplicateRow: (rowId: string) => void;
   removeRow: (rowId: string) => void;
@@ -110,6 +112,29 @@ function spacingPreset(padding: number, onPick: (padding: number) => void): HTML
     const hit = presets.find(([name]) => name === label);
     if (hit) onPick(hit[1]);
   });
+}
+
+const TEXT_STYLES: { label: string; detail: string; fontSize: number; fontWeight: number; bold: boolean }[] = [
+  { label: "Display", detail: "20px bold", fontSize: 20, fontWeight: 700, bold: true },
+  { label: "Name", detail: "16px bold", fontSize: 16, fontWeight: 700, bold: true },
+  { label: "Role", detail: "13px", fontSize: 13, fontWeight: 400, bold: false },
+  { label: "Body", detail: "14px", fontSize: 14, fontWeight: 400, bold: false },
+  { label: "Meta", detail: "12px", fontSize: 12, fontWeight: 400, bold: false },
+];
+
+function textStylePresets(
+  current: { fontSize: number; fontWeight: number },
+  onPick: (style: { fontSize: number; fontWeight: number; bold: boolean }) => void,
+): HTMLElement {
+  const group = el("div", { class: "sod-seg", role: "group", "aria-label": "Text style" });
+  for (const preset of TEXT_STYLES) {
+    const pressed = current.fontSize === preset.fontSize && current.fontWeight === preset.fontWeight;
+    const btn = el("button", { type: "button" }, `${preset.label} · ${preset.detail}`);
+    btn.setAttribute("aria-pressed", pressed ? "true" : "false");
+    btn.addEventListener("click", () => onPick(preset));
+    group.append(btn);
+  }
+  return group;
 }
 
 function upload(onFile: (dataUrl: string) => void): HTMLElement {
@@ -227,21 +252,35 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
       area.addEventListener("input", () => actions.patchBlock(selected.id, { content: area.value }));
       area.addEventListener("blur", () => actions.commitText?.());
       body.append(field("Text", area));
-      const tokens = el("div", { class: "sod-tokens" });
-      for (const token of FIELD_TOKENS) {
-        const chip = el("button", { class: "sod-token", type: "button" }, `{{${token.key}}}`);
-        chip.addEventListener("mousedown", (event) => event.preventDefault());
-        chip.addEventListener("click", () => {
-          const area = body.querySelector("textarea");
-          const base = area?.value ?? selected.content;
-          const next = `${base}{{${token.key}}}`;
-          if (area) area.value = next;
-          actions.patchBlock(selected.id, { content: next });
-          actions.commitText?.();
-        });
-        tokens.append(chip);
-      }
-      body.append(el("p", { class: "sod-label" }, "INSERT FIELD"), tokens);
+      const groups: { id: FieldToken["group"]; title: string }[] = [
+        { id: "employee", title: "Employee" },
+        { id: "social", title: "Social" },
+        { id: "brand", title: "Brand kit" },
+      ];
+      const insert = section("Insert field", false, (tokenBody) => {
+        for (const group of groups) {
+          const tokens = FIELD_TOKENS.filter((token) => token.group === group.id);
+          if (!tokens.length) continue;
+          tokenBody.append(el("p", { class: "sod-label" }, group.title));
+          const list = el("div", { class: "sod-tokens" });
+          for (const token of tokens) {
+            const chip = el("button", { class: "sod-token sod-token-friendly", type: "button" }, token.label);
+            chip.title = `{{${token.key}}}`;
+            chip.addEventListener("mousedown", (event) => event.preventDefault());
+            chip.addEventListener("click", () => {
+              const box = body.querySelector("textarea");
+              const base = box?.value ?? selected.content;
+              const next = `${base}{{${token.key}}}`;
+              if (box) box.value = next;
+              actions.patchBlock(selected.id, { content: next });
+              actions.commitText?.();
+            });
+            list.append(chip);
+          }
+          tokenBody.append(list);
+        }
+      });
+      body.append(insert);
     }
     if (selected.type === "logo" || selected.type === "photo") {
       body.append(field("Source", segment(["brand", "person", "custom"], selected.source, (source) => {
@@ -292,6 +331,9 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
     if (selected.type === "spacer") {
       body.append(slider("Height", selected.height, 4, 48, (height) => actions.patchBlock(selected.id, { height })));
     }
+    if (selected.type === "text" || selected.type === "legal") {
+      body.append(field("Text style", textStylePresets(selected.style, (style) => patchStyle(style))));
+    }
     if (selected.type !== "social" && selected.type !== "logo" && selected.type !== "photo") {
       body.append(field("Color (Brand kit)", swatches(brand, selected.style.color, (color) => patchStyle({ color }))));
       body.append(field("Spacing", spacingPreset(selected.spacing.padding, (padding) => {
@@ -300,9 +342,28 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
       body.append(field("Alignment", segment(["left", "center", "right"], selected.style.align, (align) => {
         if (align === "left" || align === "center" || align === "right") patchStyle({ align });
       })));
-      if (selected.type !== "spacer") {
+      if (selected.type !== "text" && selected.type !== "legal" && selected.type !== "spacer") {
         body.append(slider("Size", selected.style.fontSize, 10, 28, (fontSize) => patchStyle({ fontSize })));
       }
+    }
+    if (actions.shiftColumn) {
+      const moves = el("div", { class: "sod-seg" });
+      const left = el("button", { class: "sod-btn", type: "button" }, "Column left");
+      const right = el("button", { class: "sod-btn", type: "button" }, "Column right");
+      left.addEventListener("click", () => actions.shiftColumn?.(selected.id, -1));
+      right.addEventListener("click", () => actions.shiftColumn?.(selected.id, 1));
+      moves.append(left, right);
+      body.append(field("Column", moves));
+    }
+    if (selected.type === "text" || selected.type === "legal") {
+      body.append(el("p", { class: "sod-label" }, "FIELDS IN THIS BLOCK"));
+      const used = el("div", { class: "sod-tokens" });
+      const keys = [...selected.content.matchAll(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi)].map((m) => m[1]);
+      for (const key of [...new Set(keys)]) {
+        used.append(el("span", { class: "sod-token" }, key));
+      }
+      if (!keys.length) used.append(el("span", { class: "sod-note" }, "No field tokens yet."));
+      body.append(used);
     }
   }));
   const advanced = section("Advanced", actions.advancedOpen === true, (body) => {

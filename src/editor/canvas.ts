@@ -1,5 +1,4 @@
 import { rowFromBlocks } from "../model/layout.ts";
-import { FIELD_TOKENS } from "../model/tokens.ts";
 import type { Block, BrandKit, DarkModeColors, DropTarget, LayoutRow, Person, RenderAppearance } from "../model/types.ts";
 import { renderRows } from "../render/html.ts";
 import { el } from "./dom.ts";
@@ -194,27 +193,32 @@ function divider(row: LayoutRow, index: number, cols: HTMLElement, actions: Canv
 function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): HTMLElement {
   const selected = state.selectedId === block.id;
   const editing = selected && (block.type === "text" || block.type === "legal");
+  const media = block.type === "logo" || block.type === "photo";
   const card = el("div", {
-    class: `sod-block${selected ? " selected" : ""}`,
+    class: `sod-block${selected ? " selected" : ""}${media ? " sod-media" : ""}`,
     draggable: editing ? "false" : "true",
     tabindex: "0",
     "data-block": block.id,
+    "data-type": block.type,
   });
   card.addEventListener("dragstart", (event) => {
     event.dataTransfer?.setData("text/plain", `block:${block.id}`);
     card.classList.add("dragging");
     card.closest(".sod-root")?.classList.add("sod-dragging");
+    window.getSelection()?.removeAllRanges();
   });
   card.addEventListener("dragend", () => {
     card.classList.remove("dragging");
     card.closest(".sod-root")?.classList.remove("sod-dragging");
+    window.getSelection()?.removeAllRanges();
+    actions.selectBlock("");
   });
   card.setAttribute("role", "button");
   card.setAttribute("aria-label", `${block.type} block`);
   card.addEventListener("click", (event) => {
     event.stopPropagation();
     const target = event.target;
-    if (target instanceof HTMLElement && target.closest("a")) event.preventDefault();
+    if (target instanceof HTMLElement && target.closest("a") && !target.closest(".sod-add-logo")) event.preventDefault();
     if (selected) return;
     actions.selectBlock(block.id);
   });
@@ -234,7 +238,11 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
     card.append(el("span", { class: "sod-block-tag", "aria-hidden": "true" }, tag));
   }
   const body = el("div", { class: "sod-block-body" });
-  if (editing) {
+  if (block.type === "logo" && !state.brand.logoUrl) {
+    const add = el("a", { class: "sod-add-logo", href: "#assets" }, "Add logo");
+    add.addEventListener("click", (event) => event.stopPropagation());
+    body.append(add);
+  } else if (editing) {
     const edit = el("div", { class: "sod-inline", contenteditable: "true", role: "textbox", "aria-label": "Edit text" });
     edit.textContent = block.content;
     const publish = () => actions.draftText(block.id, edit.textContent ?? "");
@@ -255,20 +263,6 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
     });
     edit.addEventListener("blur", () => actions.commitText(block.id, edit.textContent ?? ""));
     body.append(edit);
-    const tokens = el("div", { class: "sod-tokens sod-inline-tokens" });
-    for (const token of FIELD_TOKENS.slice(0, 4)) {
-      const chip = el("button", { class: "sod-token", type: "button" }, `{{${token.key}}}`);
-      chip.addEventListener("mousedown", (event) => event.preventDefault());
-      chip.addEventListener("click", (event) => {
-        event.stopPropagation();
-        const next = `${edit.textContent ?? ""}{{${token.key}}}`;
-        edit.textContent = next;
-        actions.draftText(block.id, next);
-        edit.focus();
-      });
-      tokens.append(chip);
-    }
-    body.append(tokens);
   } else {
     body.innerHTML = renderRows([rowFromBlocks([block])], {
       person: state.person,
@@ -290,22 +284,10 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
     });
     return btn;
   };
-  const colLeft = el("button", { type: "button", "aria-label": "Move to column left", "data-hint": "Column left" }, "◀");
-  colLeft.addEventListener("click", (event) => {
-    event.stopPropagation();
-    actions.shiftColumn(block.id, -1);
-  });
-  const colRight = el("button", { type: "button", "aria-label": "Move to column right", "data-hint": "Column right" }, "▶");
-  colRight.addEventListener("click", (event) => {
-    event.stopPropagation();
-    actions.shiftColumn(block.id, 1);
-  });
   mini.append(
-    action("Move up", "up", () => actions.moveBlock(block.id, -1)),
-    action("Move down", "down", () => actions.moveBlock(block.id, 1)),
-    colLeft,
-    colRight,
-    action("Duplicate", "copy", () => actions.duplicate(block.id)),
+    action("Move up", "up", () => actions.moveBlock(block.id, -1), "Alt+↑"),
+    action("Move down", "down", () => actions.moveBlock(block.id, 1), "Alt+↓"),
+    action("Duplicate", "copy", () => actions.duplicate(block.id), "⌘D"),
     action("Delete", "trash", () => actions.remove(block.id), "Del"),
   );
   if (block.type === "text" || block.type === "legal") {

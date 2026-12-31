@@ -63,6 +63,6 @@ npm run typecheck
 
 Apache License 2.0. See [LICENSE](LICENSE). Inter and JetBrains Mono fonts are under the SIL Open Font License 1.1. Social marks are rasterized from Simple Icons 13.21.0, which is CC0. The globe mark is original. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Design tokens for the console and designer live in [`tokens/signops.tokens.css`](tokens/signops.tokens.css) and [`tokens/signops.tokens.json`](tokens/signops.tokens.json). See [`docs/tokens.md`](docs/tokens.md).
+Design tokens for the console and designer live in [`tokens/signops.tokens.css`](tokens/signops.tokens.css) and [`tokens/signops.tokens.json`](tokens/signops.tokens.json). See [`docs/tokens.md`](docs/tokens.md). Designer shell notes: [`docs/designer-shell.md`](docs/designer-shell.md). Blocks / toolbar / undo: [`docs/designer-blocks.md`](docs/designer-blocks.md).
 
 Copy rule: say **licensed users**, never **seats**.
