@@ -33,7 +33,7 @@ describe("designer blocks chrome", () => {
     assert.match(canvas, /#assets/);
   });
 
-  it("keeps photo initials at a 72px square while logo selection still hugs", () => {
+  it("keeps photo blocks at a 72px square while logo selection still hugs", () => {
     const html = readFileSync(new URL("../src/render/html.ts", import.meta.url), "utf8");
     assert.match(html, /case "photo":/);
     assert.match(html, /width="\$\{block\.size\}"/);
