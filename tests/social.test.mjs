@@ -13,14 +13,30 @@ import {
 } from "../dist/signops-designer.mjs";
 import { LAYOUT_PRESETS } from "../src/model/presets.ts";
 import {
+  SOCIAL_NETWORKS,
   addSocialItem,
   createSocialItem,
   moveSocialItem,
   parseSocialItems,
   removeSocialItem,
 } from "../src/model/social.ts";
+import { brandSocialIconSrc } from "../src/render/social.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+const EXPECTED_NETWORK_LABELS = {
+  linkedin: "LinkedIn",
+  x: "X",
+  github: "GitHub",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  youtube: "YouTube",
+  tiktok: "TikTok",
+  threads: "Threads",
+  bluesky: "Bluesky",
+  mastodon: "Mastodon",
+  website: "Website",
+};
 
 function socialDocument(networks, iconStyle = "brand") {
   const doc = starterById("classic");
@@ -144,4 +160,22 @@ test("brand tile PNGs exist at @2x dimensions", () => {
     assert.equal(width, 52, name);
     assert.equal(height, 52, name);
   }
+});
+
+test("social network picker labels are full title-case names", () => {
+  assert.equal(SOCIAL_NETWORKS.length, Object.keys(EXPECTED_NETWORK_LABELS).length);
+  for (const network of SOCIAL_NETWORKS) {
+    assert.equal(network.label, EXPECTED_NETWORK_LABELS[network.id], network.id);
+    assert.match(network.label, /^[A-Z0-9]/);
+    assert.doesNotMatch(network.label, /^(link|webs|gith|yout|face)$/i);
+    assert.match(brandSocialIconSrc(network.id), new RegExp(`/brand/${network.id}\\.png$`));
+  }
+  const css = readFileSync(join(ROOT, "src/editor/css.ts"), "utf8");
+  assert.match(css, /\.sod-social-picker\{/);
+  assert.match(css, /minmax\(76px/);
+  assert.match(css, /white-space:normal/);
+  const inspector = readFileSync(join(ROOT, "src/editor/socialInspector.ts"), "utf8");
+  assert.match(inspector, /sod-social-pick-label/);
+  assert.match(inspector, /network\.label/);
+  assert.doesNotMatch(inspector, /n\.slice\(0,\s*4\)|n\[:4\]/);
 });

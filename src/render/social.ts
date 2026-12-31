@@ -95,13 +95,17 @@ function monoFolder(color: BrandColor, appearance: RenderAppearance): string {
   return color;
 }
 
+export function brandSocialIconSrc(network: SocialItem["network"]): string {
+  // Brand PNGs bake a white rounded tile into the image, so the same asset
+  // stays readable on light and dark panes (no CSS / white-variant swap).
+  return `./assets/social/brand/${network}.png`;
+}
+
 export function socialIconSrc(item: SocialItem, block: SocialBlock, appearance: RenderAppearance): string {
   const network = item.network;
   switch (block.iconStyle) {
     case "brand":
-      // Brand PNGs bake a white rounded tile into the image, so the same asset
-      // stays readable on light and dark panes (no CSS / white-variant swap).
-      return `./assets/social/brand/${network}.png`;
+      return brandSocialIconSrc(network);
     case "mono":
       return `./assets/social/mono/${monoFolder(block.color, appearance)}/${network}.png`;
     case "badge-circle":
