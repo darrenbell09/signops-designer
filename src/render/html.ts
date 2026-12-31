@@ -1,7 +1,9 @@
 import { defaultDarkModeColors, resolveDarkModeColors } from "../model/darkMode.ts";
+import { isBrandColor, isHexColor } from "../model/style.ts";
 import { mergeText } from "../model/tokens.ts";
 import type {
   Block,
+  BrandColor,
   BrandKit,
   DarkModeColors,
   LayoutColumn,
@@ -10,6 +12,7 @@ import type {
   RenderAppearance,
   RenderOptions,
   SignatureDocument,
+  StyleColor,
 } from "../model/types.ts";
 import { escapeHtml, safeImageSrc, safeUrl, sanitizeHtml } from "../sanitize/html.ts";
 import { renderSocialBlock } from "./social.ts";
@@ -41,9 +44,11 @@ function safeFontStack(value: string): string {
   return /^[A-Za-z0-9 ,'-]+$/.test(value) ? value : "Arial, Helvetica, sans-serif";
 }
 
-function colorOf(paint: Paint, key: Block["style"]["color"]): string {
+function colorOf(paint: Paint, key: StyleColor): string {
+  if (isHexColor(key)) return key;
+  const token: BrandColor = isBrandColor(key) ? key : "ink";
   if (paint.appearance === "dark") {
-    switch (key) {
+    switch (token) {
       case "primary":
         return paint.darkColors.link;
       case "accent":
@@ -53,12 +58,12 @@ function colorOf(paint: Paint, key: Block["style"]["color"]): string {
       case "ink":
         return paint.darkColors.text;
       default: {
-        const exhaustive: never = key;
+        const exhaustive: never = token;
         return exhaustive;
       }
     }
   }
-  switch (key) {
+  switch (token) {
     case "primary":
       return safeHex(paint.brand.primary, "#0B3D2E");
     case "accent":
@@ -68,7 +73,7 @@ function colorOf(paint: Paint, key: Block["style"]["color"]): string {
     case "ink":
       return safeHex(paint.brand.ink, "#121715");
     default: {
-      const exhaustive: never = key;
+      const exhaustive: never = token;
       return exhaustive;
     }
   }

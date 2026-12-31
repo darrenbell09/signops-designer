@@ -128,7 +128,10 @@ function networkPicker(items: SocialItem[], patch: Patch): HTMLElement {
       type: "button",
       "aria-label": added ? `${network.label} already added` : `Add ${network.label}`,
     });
-    if (added) btn.disabled = true;
+    if (added) {
+      btn.setAttribute("aria-disabled", "true");
+      btn.title = `${network.label} is already on this signature`;
+    }
     const icon = el("img", {
       class: "sod-social-pick-icon",
       src: brandSocialIconSrc(network.id),
@@ -139,6 +142,7 @@ function networkPicker(items: SocialItem[], patch: Patch): HTMLElement {
     });
     const label = el("span", { class: "sod-social-pick-label" }, network.label);
     btn.append(icon, label);
+    if (added) btn.append(el("span", { class: "sod-social-pick-added" }, "Added"));
     if (!added) {
       btn.addEventListener("click", () => patch(addSocialItem(items, network.id)));
     }

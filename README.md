@@ -38,6 +38,8 @@ After `npm run build`, a host page can load `dist/designer.js` and call:
 const designer = SignOpsDesigner.mountDesigner(document.getElementById("editor"), {
   document: savedJson,
   onSave(json) { /* persist json */ },
+  published: false,
+  onClose() { /* leave the designer */ },
 });
 ```
 

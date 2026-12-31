@@ -47,6 +47,14 @@ export function isBrandColor(value: unknown): value is BrandColor {
   return value === "primary" || value === "accent" || value === "ink" || value === "muted";
 }
 
+export function isHexColor(value: unknown): value is `#${string}` {
+  return typeof value === "string" && /^#[0-9A-Fa-f]{6}$/.test(value);
+}
+
+export function isStyleColor(value: unknown): value is BrandColor | `#${string}` {
+  return isBrandColor(value) || isHexColor(value);
+}
+
 export function isBrandFont(value: unknown): value is BrandFont {
   return value === "brand" || value === "arial" || value === "georgia";
 }

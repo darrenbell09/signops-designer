@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { DEFAULT_ZOOM, ZOOM_LEVELS, zoomClass } from "../src/editor/zoom.ts";
+import {
+  DEFAULT_ZOOM,
+  ZOOM_LEVELS,
+  ZOOM_STORAGE_KEY,
+  parseStoredZoom,
+  readStoredZoom,
+  storeZoom,
+  zoomClass,
+} from "../src/editor/zoom.ts";
 
 describe("designer zoom", () => {
   it("defaults to 125%", () => {
@@ -17,5 +25,43 @@ describe("designer zoom", () => {
       assert.match(css, new RegExp(`sod-zoom-${level}`));
     }
     assert.match(css, /\.sod-block\.selected > \.sod-block-body\{[^}]*box-shadow/);
+  });
+
+  it("clips the scaled stage so side panes stay clickable", () => {
+    const css = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
+    assert.match(css, /\.sod-canvas\{[^}]*overflow:auto/);
+    assert.match(css, /\.sod-pane\{[^}]*z-index:3/);
+    assert.match(css, /\.sod-stage-sizer\{/);
+    assert.match(css, /\.sod-zoom-125 \.sod-stage\{transform:scale\(1\.25\);width:80%\}/);
+    const preview = readFileSync(new URL("../src/editor/fitPreview.ts", import.meta.url), "utf8");
+    assert.match(preview, /export function expandZoomScroll/);
+    const mount = readFileSync(new URL("../src/editor/mount.ts", import.meta.url), "utf8");
+    assert.match(mount, /expandZoomScroll/);
+  });
+
+  it("persists zoom in sessionStorage and restores it on mount", () => {
+    assert.equal(ZOOM_STORAGE_KEY, "sod-zoom");
+    assert.equal(parseStoredZoom(null), 125);
+    assert.equal(parseStoredZoom("150"), 150);
+    assert.equal(parseStoredZoom("fit"), "fit");
+    assert.equal(parseStoredZoom("nope"), 125);
+    const memory = new Map();
+    const storage = {
+      getItem: (key) => memory.get(key) ?? null,
+      setItem: (key, value) => {
+        memory.set(key, value);
+      },
+    };
+    storeZoom(100, storage);
+    assert.equal(readStoredZoom(storage), 100);
+    const mount = readFileSync(new URL("../src/editor/mount.ts", import.meta.url), "utf8");
+    assert.match(mount, /readStoredZoom/);
+    assert.match(mount, /storeZoom/);
+  });
+
+  it("keeps the selected logo tag off the image", () => {
+    const css = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
+    assert.match(css, /\.sod-block\.sod-media\.selected\{padding-top:14px\}/);
+    assert.match(css, /\.sod-block\.sod-media \.sod-block-tag\{top:-18px\}/);
   });
 });

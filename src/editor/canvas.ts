@@ -3,6 +3,7 @@ import type { Block, BrandKit, DarkModeColors, DropTarget, LayoutRow, Person, Re
 import { renderRows } from "../render/html.ts";
 import { el } from "./dom.ts";
 import { icon } from "./icons.ts";
+import { isHexColor } from "../model/style.ts";
 import { DEFAULT_ZOOM, ZOOM_LEVELS, zoomClass, type ZoomLevel } from "./zoom.ts";
 
 export type CanvasActions = {
@@ -35,6 +36,7 @@ export type CanvasState = {
   zoom?: ZoomLevel;
   showFields?: boolean;
   warnDarkLogo?: boolean;
+  samplePerson?: boolean;
 };
 
 function payloadOf(event: DragEvent): string {
@@ -73,7 +75,10 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
     : state.appearance === "dark"
       ? "Dark mode simulation. Table, text, and logo plate are remapped. This is not a real client."
       : "Outlook desktop simulation. Tables and fixed widths only.";
-  pane.append(el("p", { class: "sod-note" }, note));
+  const sample = state.samplePerson
+    ? ` ${state.person.display_name || "Sample person"}${state.person.job_title ? ` · ${state.person.job_title}` : ""} · sample data.`
+    : "";
+  pane.append(el("p", { class: "sod-note" }, `${note}${sample}`));
   const stage = el("div", { class: "sod-stage" });
   const mail = el("div", { class: `sod-mail${state.mobile ? " mobile" : ""}${state.appearance === "dark" ? " dark" : ""}` });
   const bar = el("div", { class: "sod-mail-bar" });
@@ -99,7 +104,9 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   body.append(drop);
   mail.append(bar, body);
   stage.append(mail);
-  pane.append(stage);
+  const sizer = el("div", { class: "sod-stage-sizer" });
+  sizer.append(stage);
+  pane.append(sizer);
   if (!state.mobile && actions.setZoom) {
     const zoomBar = el("div", { class: "sod-zoom-float sod-tab-track", role: "group", "aria-label": "Canvas zoom" });
     zoomBar.append(el("span", { class: "sod-zoom-label" }, "Zoom"));
@@ -116,7 +123,9 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
 }
 
 function renderRow(row: LayoutRow, rowIndex: number, state: CanvasState, actions: CanvasActions): HTMLElement {
-  const wrap = el("div", { class: `sod-layout-row${state.selectedRowId === row.id ? " selected" : ""}` });
+  const hasBg = isHexColor(row.background);
+  const wrap = el("div", { class: `sod-layout-row${state.selectedRowId === row.id ? " selected" : ""}${hasBg ? " has-bg" : ""}` });
+  if (hasBg) wrap.style.background = row.background;
   const chrome = el("button", {
     class: "sod-row-handle",
     type: "button",

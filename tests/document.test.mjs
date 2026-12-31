@@ -65,3 +65,28 @@ test("blank document starts with one empty row", () => {
   assert.equal(doc.newMessage[0]?.columns[0]?.blocks.length, 0);
   assert.equal(doc.reply.length, 1);
 });
+
+test("custom hex text colors round-trip and invalid colors fall back to ink", () => {
+  const doc = starterById("minimal");
+  const block = doc.newMessage.flatMap((row) => row.columns.flatMap((column) => column.blocks)).find((item) => item.type === "text");
+  assert.ok(block && block.type === "text");
+  block.style.color = "#1A2B3C";
+  const loaded = loadDocument(saveDocument(doc));
+  const saved = loaded.newMessage.flatMap((row) => row.columns.flatMap((column) => column.blocks)).find((item) => item.id === block.id);
+  assert.equal(saved && saved.type === "text" ? saved.style.color : "", "#1A2B3C");
+
+  const rejected = loadDocument({
+    ...JSON.parse(saveDocument(doc)),
+    newMessage: doc.newMessage.map((row) => ({
+      ...row,
+      columns: row.columns.map((column) => ({
+        ...column,
+        blocks: column.blocks.map((item) =>
+          item.id === block.id ? { ...item, style: { ...item.style, color: "red" } } : item,
+        ),
+      })),
+    })),
+  });
+  const fallback = rejected.newMessage.flatMap((row) => row.columns.flatMap((column) => column.blocks)).find((item) => item.id === block.id);
+  assert.equal(fallback && fallback.type === "text" ? fallback.style.color : "", "ink");
+});

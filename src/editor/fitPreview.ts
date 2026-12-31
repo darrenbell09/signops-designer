@@ -25,6 +25,22 @@ export function fitFrame(frame: HTMLElement): void {
   frame.style.height = `${Math.ceil(content.offsetHeight * scale + padY)}px`;
 }
 
+/** CSS scale() does not grow layout size; size the sizer to the scaled mail. */
+export function expandZoomScroll(root: HTMLElement, zoom: 100 | 125 | 150 | "fit", mobile: boolean): void {
+  const canvas = root.querySelector<HTMLElement>(".sod-canvas");
+  const stage = root.querySelector<HTMLElement>(".sod-stage");
+  const sizer = root.querySelector<HTMLElement>(".sod-stage-sizer");
+  if (!canvas || !stage || !sizer) return;
+  if (mobile || zoom === 100 || zoom === "fit") {
+    sizer.style.width = "";
+    sizer.style.height = "";
+    return;
+  }
+  const scale = zoom / 100;
+  sizer.style.width = `${Math.ceil(stage.offsetWidth * scale)}px`;
+  sizer.style.height = `${Math.ceil(stage.offsetHeight * scale)}px`;
+}
+
 export function fitCanvas(drop: HTMLElement): void {
   const parent = drop.parentElement;
   if (!parent) return;

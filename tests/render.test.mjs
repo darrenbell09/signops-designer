@@ -42,3 +42,29 @@ test("empty contact fields collapse", () => {
   });
   assert.doesNotMatch(html, /\+1 555 0100/);
 });
+
+test("custom hex text colors render in signature HTML", () => {
+  const doc = starterById("minimal");
+  const block = doc.newMessage.flatMap((row) => row.columns.flatMap((column) => column.blocks)).find((item) => item.type === "text");
+  assert.ok(block && block.type === "text");
+  block.style.color = "#C45C26";
+  const { html } = renderSignature({
+    document: doc,
+    person: SAMPLE_PERSON,
+    brand: SAMPLE_BRAND,
+  });
+  assert.match(html, /color:#C45C26/);
+});
+
+test("row background still paints in rendered signature HTML", () => {
+  const doc = starterById("minimal");
+  const row = doc.newMessage[0];
+  assert.ok(row);
+  row.background = "#F0F2F1";
+  const { html } = renderSignature({
+    document: doc,
+    person: SAMPLE_PERSON,
+    brand: SAMPLE_BRAND,
+  });
+  assert.match(html, /background:#F0F2F1/);
+});

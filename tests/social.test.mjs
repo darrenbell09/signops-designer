@@ -179,3 +179,16 @@ test("social network picker labels are full title-case names", () => {
   assert.match(inspector, /network\.label/);
   assert.doesNotMatch(inspector, /n\.slice\(0,\s*4\)|n\[:4\]/);
 });
+
+test("added social networks stay full strength with an Added marker", () => {
+  const css = readFileSync(join(ROOT, "src/editor/css.ts"), "utf8");
+  assert.doesNotMatch(css, /\.sod-social-pick:disabled,\.sod-social-pick\.is-added\{opacity:\.48/);
+  assert.match(css, /\.sod-social-pick\.is-added\{[^}]*cursor:default/);
+  assert.match(css, /\.sod-social-pick:disabled\{[^}]*color:var\(--so-faint\)/);
+  assert.match(css, /\.sod-social-pick-added\{/);
+  const inspector = readFileSync(join(ROOT, "src/editor/socialInspector.ts"), "utf8");
+  assert.match(inspector, /sod-social-pick-added/);
+  assert.match(inspector, /"Added"/);
+  assert.match(inspector, /aria-disabled/);
+  assert.doesNotMatch(inspector, /btn\.disabled = true/);
+});
