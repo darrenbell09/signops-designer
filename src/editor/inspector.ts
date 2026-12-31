@@ -80,19 +80,43 @@ function check(label: string, checked: boolean, onChange: (value: boolean) => vo
 }
 
 function swatches(brand: BrandKit, current: BrandColor, onPick: (value: BrandColor) => void): HTMLElement {
-  const group = el("div", { class: "sod-swatches", role: "group", "aria-label": "Color" });
+  const group = el("div", { class: "sod-swatches", role: "group", "aria-label": "Brand kit color" });
   const colors: Record<BrandColor, string> = { primary: brand.primary, accent: brand.accent, ink: brand.ink, muted: brand.muted };
   for (const value of ["primary", "accent", "ink", "muted"] as const) {
     const btn = el("button", { class: "sod-swatch", type: "button", "aria-label": value, "aria-pressed": current === value ? "true" : "false" });
-    btn.style.background = colors[value];
+    // SVG fill attribute (not a CSS style attribute) keeps CSP style-src strict for chrome.
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 22 22");
+    svg.setAttribute("width", "18");
+    svg.setAttribute("height", "18");
+    svg.setAttribute("aria-hidden", "true");
+    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    circle.setAttribute("cx", "11");
+    circle.setAttribute("cy", "11");
+    circle.setAttribute("r", "10");
+    circle.setAttribute("fill", colors[value]);
+    svg.append(circle);
+    btn.append(svg);
     btn.addEventListener("click", () => onPick(value));
     group.append(btn);
   }
   return group;
 }
 
+function spacingPreset(padding: number, onPick: (padding: number) => void): HTMLElement {
+  const presets: [string, number][] = [["Compact", 4], ["Normal", 8], ["Relaxed", 16]];
+  const current = presets.find(([, value]) => value === padding)?.[0] ?? "Normal";
+  return segment(presets.map(([label]) => label), current, (label) => {
+    const hit = presets.find(([name]) => name === label);
+    if (hit) onPick(hit[1]);
+  });
+}
+
 function upload(onFile: (dataUrl: string) => void): HTMLElement {
-  const input = el("input", { type: "file", accept: "image/png,image/jpeg,image/gif,image/webp", "aria-label": "Upload image" });
+  const wrap = el("div", { class: "sod-upload" });
+  const input = el("input", { type: "file", accept: "image/png,image/jpeg,image/gif,image/webp", "aria-label": "Upload image", class: "sod-upload-input" });
+  const button = el("button", { class: "sod-btn sod-upload-btn", type: "button" }, "Upload image");
+  button.addEventListener("click", () => input.click());
   input.addEventListener("change", () => {
     const file = input.files?.[0];
     if (!file) return;
@@ -102,7 +126,23 @@ function upload(onFile: (dataUrl: string) => void): HTMLElement {
     });
     reader.readAsDataURL(file);
   });
-  return input;
+  wrap.append(button, input);
+  return wrap;
+}
+
+function logoWidthPreset(width: number, onPick: (width: number) => void): HTMLElement {
+  const presets = [48, 72, 120] as const;
+  const current = presets.includes(width as (typeof presets)[number]) ? String(width) : String(presets.reduce((best, n) => Math.abs(n - width) < Math.abs(best - width) ? n : best, presets[0]));
+  return segment(presets.map(String), current, (label) => onPick(Number(label)));
+}
+
+function shapePreset(radius: number, onPick: (radius: number) => void): HTMLElement {
+  const presets: [string, number][] = [["Square", 0], ["Rounded", 8], ["Circle", 999]];
+  const current = radius >= 40 ? "Circle" : radius >= 4 ? "Rounded" : "Square";
+  return segment(presets.map(([label]) => label), current, (label) => {
+    const hit = presets.find(([name]) => name === label);
+    if (hit) onPick(hit[1]);
+  });
 }
 
 export function renderInspector(
@@ -115,7 +155,8 @@ export function renderInspector(
   darkMode: DarkModeColors = defaultDarkModeColors(),
 ): void {
   if (selected) {
-    pane.append(el("p", { class: "sod-label" }, `INSPECTOR · ${selected.type.toUpperCase()}`));
+    const title = selected.type === "text" ? "Name & title" : selected.type.charAt(0).toUpperCase() + selected.type.slice(1);
+    pane.append(el("p", { class: "sod-label" }, title));
     blockControls(pane, brand, selected, actions);
     return;
   }
@@ -206,12 +247,13 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
       body.append(field("Source", segment(["brand", "person", "custom"], selected.source, (source) => {
         if (source === "brand" || source === "person" || source === "custom") actions.patchBlock(selected.id, { source });
       })));
-      body.append(field("Image URL", textInput(selected.src, (src) => actions.patchBlock(selected.id, { src, source: "custom" }))));
       body.append(field("Upload", upload((src) => actions.patchBlock(selected.id, { src, source: "custom" }))));
-      body.append(slider(selected.type === "logo" ? "Width" : "Size", selected.type === "logo" ? selected.width : selected.size, 32, 160, (value) => {
-        actions.patchBlock(selected.id, selected.type === "logo" ? { width: value } : { size: value });
-      }));
-      body.append(slider("Radius", selected.radius, 0, 40, (radius) => actions.patchBlock(selected.id, { radius })));
+      if (selected.type === "logo") {
+        body.append(field("Width", logoWidthPreset(selected.width, (width) => actions.patchBlock(selected.id, { width }))));
+      } else {
+        body.append(field("Size", logoWidthPreset(selected.size, (size) => actions.patchBlock(selected.id, { size }))));
+      }
+      body.append(field("Shape", shapePreset(selected.radius, (radius) => actions.patchBlock(selected.id, { radius }))));
       body.append(field("Alt text", textInput(selected.alt, (alt) => actions.patchBlock(selected.id, { alt }))));
       body.append(field("Image link", textInput(selected.href, (href) => actions.patchBlock(selected.id, { href }))));
     }
@@ -250,12 +292,17 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
     if (selected.type === "spacer") {
       body.append(slider("Height", selected.height, 4, 48, (height) => actions.patchBlock(selected.id, { height })));
     }
-    if (selected.type !== "social") {
-      body.append(field("Color", swatches(brand, selected.style.color, (color) => patchStyle({ color }))));
-      body.append(field("Align", segment(["left", "center", "right"], selected.style.align, (align) => {
+    if (selected.type !== "social" && selected.type !== "logo" && selected.type !== "photo") {
+      body.append(field("Color (Brand kit)", swatches(brand, selected.style.color, (color) => patchStyle({ color }))));
+      body.append(field("Spacing", spacingPreset(selected.spacing.padding, (padding) => {
+        actions.patchBlock(selected.id, { spacing: { ...selected.spacing, padding } });
+      })));
+      body.append(field("Alignment", segment(["left", "center", "right"], selected.style.align, (align) => {
         if (align === "left" || align === "center" || align === "right") patchStyle({ align });
       })));
-      body.append(slider("Size", selected.style.fontSize, 10, 28, (fontSize) => patchStyle({ fontSize })));
+      if (selected.type !== "spacer") {
+        body.append(slider("Size", selected.style.fontSize, 10, 28, (fontSize) => patchStyle({ fontSize })));
+      }
     }
   }));
   const advanced = section("Advanced", actions.advancedOpen === true, (body) => {

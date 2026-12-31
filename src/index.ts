@@ -1,5 +1,5 @@
 export { mountDesigner } from "./editor/mount.ts";
-export type { DesignerHandle, DesignerOptions, PreviewMode } from "./editor/mount.ts";
+export type { ClientPreview, DesignerHandle, DesignerOptions, PreviewMode, ThemePreview } from "./editor/mount.ts";
 export {
   SAMPLE_BRAND,
   SAMPLE_PERSON,
