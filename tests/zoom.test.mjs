@@ -27,12 +27,17 @@ describe("designer zoom", () => {
     assert.match(css, /\.sod-block\.selected > \.sod-block-body\{[^}]*box-shadow/);
   });
 
-  it("clips the scaled stage so side panes stay clickable", () => {
+  it("clips the scaled stage so side panes stay clickable and zoom stays visible", () => {
     const css = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
-    assert.match(css, /\.sod-canvas\{[^}]*overflow:auto/);
+    assert.match(css, /\.sod-root\{[^}]*height:100%/);
+    assert.match(css, /\.sod-grid\{[^}]*flex:1 1 auto;min-height:0/);
+    assert.match(css, /\.sod-canvas\{[^}]*overflow:hidden/);
+    assert.match(css, /\.sod-canvas-scroll\{[^}]*overflow:auto/);
     assert.match(css, /\.sod-pane\{[^}]*z-index:3/);
     assert.match(css, /\.sod-stage-sizer\{/);
     assert.match(css, /\.sod-zoom-125 \.sod-stage\{transform:scale\(1\.25\);width:80%\}/);
+    const canvas = readFileSync(new URL("../src/editor/canvas.ts", import.meta.url), "utf8");
+    assert.match(canvas, /sod-canvas-scroll/);
     const preview = readFileSync(new URL("../src/editor/fitPreview.ts", import.meta.url), "utf8");
     assert.match(preview, /export function expandZoomScroll/);
     const mount = readFileSync(new URL("../src/editor/mount.ts", import.meta.url), "utf8");

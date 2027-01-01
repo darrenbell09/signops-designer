@@ -78,7 +78,8 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   const sample = state.samplePerson
     ? ` ${state.person.display_name || "Sample person"}${state.person.job_title ? ` · ${state.person.job_title}` : ""} · sample data.`
     : "";
-  pane.append(el("p", { class: "sod-note" }, `${note}${sample}`));
+  const scroll = el("div", { class: "sod-canvas-scroll" });
+  scroll.append(el("p", { class: "sod-note" }, `${note}${sample}`));
   const stage = el("div", { class: "sod-stage" });
   const mail = el("div", { class: `sod-mail${state.mobile ? " mobile" : ""}${state.appearance === "dark" ? " dark" : ""}` });
   const bar = el("div", { class: "sod-mail-bar" });
@@ -106,7 +107,8 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   stage.append(mail);
   const sizer = el("div", { class: "sod-stage-sizer" });
   sizer.append(stage);
-  pane.append(sizer);
+  scroll.append(sizer);
+  pane.append(scroll);
   if (!state.mobile && actions.setZoom) {
     const zoomBar = el("div", { class: "sod-zoom-float sod-tab-track", role: "group", "aria-label": "Canvas zoom" });
     zoomBar.append(el("span", { class: "sod-zoom-label" }, "Zoom"));
