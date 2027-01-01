@@ -37,7 +37,7 @@ test("slider commits restore focus to the same control", () => {
 });
 
 test("designer canvas can shrink below the signature layout width", () => {
-  assert.match(designerCss, /\.sod-grid > \*\{min-width:0\}/);
+  assert.match(designerCss, /\.sod-grid > \*\{min-width:0(?:;min-height:0)?\}/);
   assert.match(designerCss, /\.sod-canvas\{[^}]*min-width:0/);
   assert.match(designerCss, /\.sod-mail\{[^}]*max-width:min\(640px,100%\)/);
 });

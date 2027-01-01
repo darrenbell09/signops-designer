@@ -4,7 +4,7 @@ Chrome for the embeddable signature designer. Matches the approved prototype she
 
 - Top bar: ← Templates (`onClose`), click-to-edit name, Draft or Published pill, Visual/HTML (HTML disabled until wired), undo/redo, Version history, Send test (disabled with tooltip), Publish. First Publish asks for a name when the title is still a placeholder. Hosts may pass `published: true` and optional `onClassic`. **Back to Classic form** lives in the SignOps host More menu, not in this library. No Layouts/Checks/Save/Close in the top bar.
 - Preview bar: Preview as picker (chevron), New email/Reply; separate Outlook desktop/web/Mobile and Light/Dark; Show fields. No Gmail tab.
-- Canvas zoom: floating corner control — **125% default** on first visit, plus 100%, 150%, Fit (CSS classes only; Fit may use transform for overflow). Zoom is stored in `sessionStorage` (`sod-zoom`). The canvas clips scaled overflow (`overflow: auto`) so side panes stay clickable.
+- Canvas zoom: floating corner control — **125% default** on first visit, plus 100%, 150%, Fit (CSS classes only; Fit may use transform for overflow). Zoom is stored in `sessionStorage` (`sod-zoom`). Scaled overflow scrolls inside `.sod-canvas-scroll` so the zoom control stays fully visible in the canvas corner at 125%; side panes stay clickable. Hosts should give the mount node a definite height (the demo fills the viewport on the designer route) so `.sod-root { height: 100% }` can keep that corner on screen.
 - Selection outline hugs `.sod-block-body` (2px accent ring), with a small type tag
 - Inspector logo/photo: width presets 48/72/120, shape Square/Rounded/Circle, styled Upload image button (native file input is visually hidden)
 

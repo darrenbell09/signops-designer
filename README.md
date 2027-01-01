@@ -9,7 +9,7 @@ This repository holds the editor library and a static demo. It is not wired into
 - A TypeScript signature document model with schema version 2, including row and column layouts
 - A renderer that emits table-based HTML and a plain-text alternative
 - An allowlist HTML sanitizer on the render path
-- An embeddable designer: template gallery with live previews, a visual block palette, drag-and-drop with drop indicators, field tokens, brand kit styles, undo/redo, version history, reply versus new-message layouts, and client preview simulations including a remapped dark-mode preview
+- An embeddable designer: template gallery with live previews, a visual block palette, drag-and-drop with drop indicators, an inspector `+ Insert field` menu, brand kit styles, undo/redo, version history, reply versus new-message layouts, a floating zoom control that stays visible at 125%, and client preview simulations including a remapped dark-mode preview
 - A static admin console prototype with fake Bright Harbor Co data
 
 ## Run the prototype
@@ -32,7 +32,7 @@ On a phone-width screen the console stacks the signature cards, and the designer
 
 ## Embed the designer
 
-After `npm run build`, a host page can load `dist/designer.js` and call:
+After `npm run build`, a host page can load `dist/designer.js` and call `mountDesigner`. Give the mount node a definite height so the floating zoom control stays on screen.
 
 ```js
 const designer = SignOpsDesigner.mountDesigner(document.getElementById("editor"), {

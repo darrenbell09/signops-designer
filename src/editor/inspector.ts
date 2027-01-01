@@ -233,29 +233,34 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
         { id: "social", title: "Social" },
         { id: "brand", title: "Brand kit" },
       ];
-      const insert = section("Insert field", false, (tokenBody) => {
-        for (const group of groups) {
-          const tokens = FIELD_TOKENS.filter((token) => token.group === group.id);
-          if (!tokens.length) continue;
-          tokenBody.append(el("p", { class: "sod-label" }, group.title));
-          const list = el("div", { class: "sod-tokens" });
-          for (const token of tokens) {
-            const chip = el("button", { class: "sod-token sod-token-friendly", type: "button" }, token.label);
-            chip.title = `{{${token.key}}}`;
-            chip.addEventListener("mousedown", (event) => event.preventDefault());
-            chip.addEventListener("click", () => {
-              const box = body.querySelector("textarea");
-              const base = box?.value ?? selected.content;
-              const next = `${base}{{${token.key}}}`;
-              if (box) box.value = next;
-              actions.patchBlock(selected.id, { content: next });
-              actions.commitText?.();
-            });
-            list.append(chip);
-          }
-          tokenBody.append(list);
+      const insert = document.createElement("details");
+      insert.className = "sod-insert-field";
+      const summary = document.createElement("summary");
+      summary.textContent = "+ Insert field";
+      const menu = el("div", { class: "sod-insert-field-menu", role: "group", "aria-label": "Insert field" });
+      for (const group of groups) {
+        const tokens = FIELD_TOKENS.filter((token) => token.group === group.id);
+        if (!tokens.length) continue;
+        menu.append(el("p", { class: "sod-label" }, group.title));
+        const list = el("div", { class: "sod-tokens" });
+        for (const token of tokens) {
+          const chip = el("button", { class: "sod-token sod-token-friendly", type: "button" }, token.label);
+          chip.title = `{{${token.key}}}`;
+          chip.addEventListener("mousedown", (event) => event.preventDefault());
+          chip.addEventListener("click", () => {
+            const box = body.querySelector("textarea");
+            const base = box?.value ?? selected.content;
+            const next = `${base}{{${token.key}}}`;
+            if (box) box.value = next;
+            actions.patchBlock(selected.id, { content: next });
+            actions.commitText?.();
+            insert.open = false;
+          });
+          list.append(chip);
         }
-      });
+        menu.append(list);
+      }
+      insert.append(summary, menu);
       body.append(insert);
     }
     if (selected.type === "logo" || selected.type === "photo") {
