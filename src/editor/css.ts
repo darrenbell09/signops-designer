@@ -80,7 +80,7 @@ export const DESIGNER_CSS = `
 .sod-layout-row{position:relative;padding:0;border-radius:var(--so-radius-md)}
 .sod-layout-row.selected{box-shadow:0 0 0 1px var(--so-accent)}
 .sod-layout-cols{display:grid;gap:4px;align-items:stretch;min-width:0}
-.sod-root .sod-layout-row > .sod-row-handle{position:absolute;left:8px;top:-9px;z-index:2;border:0;background:var(--so-accent);color:#fff;font:600 10px var(--so-font);writing-mode:horizontal-tb;cursor:grab;padding:1px 6px;border-radius:var(--so-radius-pill);opacity:0;pointer-events:none;transition:opacity var(--sod-ease)}
+.sod-root .sod-layout-row > .sod-row-handle{position:absolute;right:8px;top:-9px;z-index:2;border:0;background:var(--so-accent);color:#fff;font:600 10px var(--so-font);writing-mode:horizontal-tb;cursor:grab;padding:1px 6px;border-radius:var(--so-radius-pill);opacity:0;pointer-events:none;transition:opacity var(--sod-ease)}
 .sod-layout-row:hover > .sod-row-handle,.sod-row-handle:focus-visible{opacity:1;pointer-events:auto}
 .sod-layout-row:has(.sod-block.selected) > .sod-row-handle{opacity:0;pointer-events:none}
 .sod-layout-col{min-width:0;border-radius:var(--so-radius-md);padding:0}
@@ -126,10 +126,10 @@ export const DESIGNER_CSS = `
 .sod-mail-body table{border-collapse:collapse}
 .sod-mail-body td{padding-top:0!important;padding-bottom:0!important}
 .sod-insert-field{position:relative;margin:0 0 10px}
-.sod-insert-field > summary{list-style:none;display:inline-flex;align-items:center;height:30px;padding:0 10px;border-radius:var(--so-radius-md);background:#fff;color:var(--so-ink);font:500 12px var(--so-font);cursor:pointer;box-shadow:0 0 0 1px var(--sod-line)}
-.sod-insert-field > summary::-webkit-details-marker{display:none}
-.sod-insert-field > summary:hover{background:var(--so-bg-tint)}
-.sod-insert-field[open] > summary{background:var(--so-accent-soft);box-shadow:0 0 0 1px color-mix(in srgb, var(--so-accent) 35%, transparent)}
+.sod-section .sod-insert-field > summary{list-style:none;display:inline-flex;align-items:center;height:30px;padding:0 10px;border-radius:var(--so-radius-md);background:#fff;color:var(--so-ink);font:500 12px var(--so-font);cursor:pointer;box-shadow:0 0 0 1px var(--sod-line)}
+.sod-section .sod-insert-field > summary::-webkit-details-marker{display:none}
+.sod-section .sod-insert-field > summary:hover{background:var(--so-bg-tint)}
+.sod-section .sod-insert-field[open] > summary{background:var(--so-accent-soft);box-shadow:0 0 0 1px color-mix(in srgb, var(--so-accent) 35%, transparent)}
 .sod-insert-field-menu{margin-top:8px;padding:10px;border-radius:var(--so-radius-md);background:var(--so-surface);box-shadow:0 0 0 1px var(--sod-line),var(--so-shadow-1)}
 .sod-insert-field-menu .sod-label{margin:8px 0 6px}
 .sod-insert-field-menu .sod-label:first-child{margin-top:0}

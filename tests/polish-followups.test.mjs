@@ -18,7 +18,7 @@ describe("designer polish follow-ups (issue #15)", () => {
     assert.match(css, /\.sod-root \.sod-layout-row > \.sod-row-handle\{[^}]*writing-mode:horizontal-tb/);
     assert.match(css, /\.sod-root \.sod-layout-row > \.sod-row-handle\{[^}]*border-radius:var\(--so-radius-pill\)/);
     assert.match(css, /\.sod-root \.sod-layout-row > \.sod-row-handle\{[^}]*font:600 10px var\(--so-font\)/);
-    assert.match(css, /\.sod-root \.sod-layout-row > \.sod-row-handle\{[^}]*left:8px/);
+    assert.match(css, /\.sod-root \.sod-layout-row > \.sod-row-handle\{[^}]*right:8px/);
     assert.match(css, /\.sod-layout-row:has\(\.sod-block\.selected\) > \.sod-row-handle\{opacity:0/);
     assert.doesNotMatch(css, /\.sod-row-handle\{[^}]*writing-mode:vertical-rl/);
     assert.match(css, /\.sod-layout-row:hover > \.sod-row-handle/);
@@ -31,7 +31,7 @@ describe("designer polish follow-ups (issue #15)", () => {
     assert.match(inspector, /sod-insert-field/);
     assert.doesNotMatch(inspector, /section\("Insert field"/);
     const css = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
-    assert.match(css, /\.sod-insert-field > summary/);
+    assert.match(css, /\.sod-section \.sod-insert-field > summary\{[^}]*padding:0 10px/);
     assert.match(css, /\.sod-insert-field-menu/);
   });
 
