@@ -6,11 +6,11 @@ Builds on the shell:
 - Mid-drag: thin accent insertion line at the nearest gap (no dashed drop boxes); side rails only on hover
 - Floating toolbar on the selected block (move, column left/right, duplicate, delete)
 - Canvas shows signature content only — no field-chip list inside blocks; Name & title / Legal use a `+ Insert field` button/menu in the inspector (Employee / Social / Brand kit, friendly labels)
-- Row labels are small horizontal chips (like the block-name chip) and appear on hover only
+- Row labels are small horizontal chips (like the block-name chip) and appear on hover only; they hide while a block in that row is selected so they do not cover the block-name chip
 - `user-select: none` on chrome; selection clears after a drag
 - Floating corner zoom (from shell); Draft or Published pill; Send test disabled with tooltip; Preview as picker with chevron
 - Inspector text colour: brand kit swatches plus a validated `#RRGGBB` field
 - Canvas rows honour `row.background`; selected blocks stay transparent on a filled row
-- D6 / proto row spacing: 2px insert gaps, no extra row or block chrome padding, so a full signature fits at 125% within 1080px
+- Tight proto row spacing: 2px insert gaps, no extra row or block chrome padding, so a full signature fits at 125% within 1080px
 
 Deliverability badge and gallery/history wiring stay in later PRs.

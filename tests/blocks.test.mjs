@@ -23,7 +23,7 @@ describe("designer blocks chrome", () => {
     assert.doesNotMatch(css, /\.sod-drop-hint/);
     assert.match(css, /\.sod-layout-row:hover > \.sod-row-handle/);
     assert.doesNotMatch(css, /\.sod-layout-row\.selected > \.sod-row-handle/);
-    assert.match(css, /\.sod-row-handle\{[^}]*writing-mode:horizontal-tb/);
+    assert.match(css, /\.sod-root \.sod-layout-row > \.sod-row-handle\{[^}]*writing-mode:horizontal-tb/);
     assert.doesNotMatch(css, /\.sod-row-handle\{[^}]*writing-mode:vertical-rl/);
     assert.match(css, /\.sod-block\.sod-media > \.sod-block-body\{width:max-content/);
     assert.match(css, /\[data-type="logo"\]\.sod-media/);

@@ -80,8 +80,9 @@ export const DESIGNER_CSS = `
 .sod-layout-row{position:relative;padding:0;border-radius:var(--so-radius-md)}
 .sod-layout-row.selected{box-shadow:0 0 0 1px var(--so-accent)}
 .sod-layout-cols{display:grid;gap:4px;align-items:stretch;min-width:0}
-.sod-row-handle{position:absolute;left:8px;top:-9px;z-index:2;border:0;background:var(--so-accent);color:#fff;font:600 10px var(--so-font);writing-mode:horizontal-tb;cursor:grab;padding:1px 6px;border-radius:var(--so-radius-pill);opacity:0;pointer-events:none;transition:opacity var(--sod-ease)}
+.sod-root .sod-layout-row > .sod-row-handle{position:absolute;left:8px;top:-9px;z-index:2;border:0;background:var(--so-accent);color:#fff;font:600 10px var(--so-font);writing-mode:horizontal-tb;cursor:grab;padding:1px 6px;border-radius:var(--so-radius-pill);opacity:0;pointer-events:none;transition:opacity var(--sod-ease)}
 .sod-layout-row:hover > .sod-row-handle,.sod-row-handle:focus-visible{opacity:1;pointer-events:auto}
+.sod-layout-row:has(.sod-block.selected) > .sod-row-handle{opacity:0;pointer-events:none}
 .sod-layout-col{min-width:0;border-radius:var(--so-radius-md);padding:0}
 .sod-layout-col.selected{box-shadow:0 0 0 1px color-mix(in srgb, var(--so-accent) 45%, transparent)}
 .sod-split{width:8px;border:0;border-radius:var(--so-radius-sm);background:transparent;cursor:col-resize;padding:0}

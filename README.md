@@ -32,7 +32,7 @@ On a phone-width screen the console stacks the signature cards, and the designer
 
 ## Embed the designer
 
-After `npm run build`, a host page can load `dist/designer.js` and call:
+After `npm run build`, a host page can load `dist/designer.js` and call `mountDesigner`. Give the mount node a definite height so the floating zoom control stays on screen.
 
 ```js
 const designer = SignOpsDesigner.mountDesigner(document.getElementById("editor"), {
