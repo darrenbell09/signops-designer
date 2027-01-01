@@ -11,6 +11,6 @@ Builds on the shell:
 - Floating corner zoom (from shell); Draft or Published pill; Send test disabled with tooltip; Preview as picker with chevron
 - Inspector text colour: brand kit swatches plus a validated `#RRGGBB` field
 - Canvas rows honour `row.background`; selected blocks stay transparent on a filled row
-- Tight proto row spacing: 2px insert gaps, no extra row or block chrome padding, so a full signature fits at 125% within 1080px
+- Tight proto row spacing: 2px insert gaps, no extra row or block chrome padding, with top padding above the first row so selected chips and the floating toolbar clear the message header; a full signature still fits at 125% within 1080px
 
 Deliverability badge and gallery/history wiring stay in later PRs.

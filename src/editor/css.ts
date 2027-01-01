@@ -68,7 +68,7 @@ export const DESIGNER_CSS = `
 .sod-mail-title{margin-left:4px;font-size:12px;font-weight:500;color:var(--so-muted)}
 .sod-mail.dark .sod-mail-title,.sod-mail.dark .sod-note{color:#C5D0D2}
 .sod-mail-body{padding:12px;overflow:hidden;min-width:0}
-.sod-drop{min-height:96px;min-width:0}
+.sod-drop{min-height:96px;min-width:0;padding-top:36px}
 .sod-note{font-size:12px;color:var(--so-muted);margin:0 0 8px;line-height:1.45}
 .sod-canvas.dark-stage .sod-canvas-scroll > .sod-note{color:#C5D0D2}
 .sod-empty,.sod-col-empty{padding:18px 8px;text-align:center;color:var(--so-faint);font-size:12px}

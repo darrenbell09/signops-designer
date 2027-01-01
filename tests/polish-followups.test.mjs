@@ -9,6 +9,7 @@ describe("designer polish follow-ups (issue #15)", () => {
     assert.match(css, /\.sod-layout-row\{position:relative;padding:0/);
     assert.match(css, /\.sod-block\{[^}]*margin:0/);
     assert.match(css, /\.sod-mail-body td\{padding-top:0!important;padding-bottom:0!important\}/);
+    assert.match(css, /\.sod-drop\{[^}]*padding-top:36px/);
     assert.doesNotMatch(css, /\.sod-layout-row\{[^}]*padding:2px 4px 2px 18px/);
   });
 
