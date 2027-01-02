@@ -24,7 +24,7 @@ describe("designer zoom", () => {
     for (const level of [100, 125, 150, "fit"]) {
       assert.match(css, new RegExp(`sod-zoom-${level}`));
     }
-    assert.match(css, /\.sod-block\.selected > \.sod-block-body\{[^}]*box-shadow/);
+    assert.match(css, /\.sod-block\.selected > \.sod-block-body\{[^}]*outline:2px solid/);
   });
 
   it("clips the scaled stage so side panes stay clickable and zoom stays visible", () => {
@@ -71,7 +71,9 @@ describe("designer zoom", () => {
     const canvas = readFileSync(new URL("../src/editor/canvas.ts", import.meta.url), "utf8");
     assert.match(css, /\.sod-block\.sod-media\.selected\{padding-top:0\}/);
     assert.doesNotMatch(css, /\.sod-block-tag/);
-    assert.match(canvas, /host\.append\(selectionBar/);
+    assert.match(canvas, /sod-canvas-actions/);
+    assert.match(canvas, /pane\.append\(bar\)/);
+    assert.doesNotMatch(canvas, /host\.append\(selectionBar/);
     assert.doesNotMatch(canvas, /sod-block-tag/);
   });
 });

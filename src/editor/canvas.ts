@@ -318,16 +318,19 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   drop.append(open);
   body.append(drop);
   mail.append(body);
-  if (state.selectedId) {
-    const block = state.rows.flatMap((row) => row.columns.flatMap((column) => column.blocks)).find((item) => item.id === state.selectedId);
-    const host = block ? drop.querySelector<HTMLElement>(`[data-block="${block.id}"]`) : null;
-    if (block && host) host.append(selectionBar(block, actions));
-  }
   stage.append(mail);
   const sizer = el("div", { class: "sod-stage-sizer" });
   sizer.append(stage);
   scroll.append(sizer);
   pane.append(scroll);
+  if (state.selectedId) {
+    const block = state.rows.flatMap((row) => row.columns.flatMap((column) => column.blocks)).find((item) => item.id === state.selectedId);
+    if (block) {
+      const bar = selectionBar(block, actions);
+      bar.classList.add("sod-canvas-actions");
+      pane.append(bar);
+    }
+  }
   if (!state.mobile && actions.setZoom) {
     const zoomBar = el("div", { class: "sod-zoom-float sod-tab-track", role: "group", "aria-label": "Canvas zoom" });
     zoomBar.append(el("span", { class: "sod-zoom-label" }, "Zoom"));
