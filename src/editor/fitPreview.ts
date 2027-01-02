@@ -12,8 +12,11 @@ export function fitFrame(frame: HTMLElement): void {
   const padX = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
   const padY = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
   const available = frame.clientWidth - padX;
-  const scale = previewScale(available, content.scrollWidth);
-  if (scale === 1) {
+  const neededW = Math.max(content.scrollWidth, 1);
+  const scale = frame.classList.contains("sod-thumb")
+    ? Math.min(1.35, available / neededW)
+    : previewScale(available, neededW);
+  if (Math.abs(scale - 1) < 0.01) {
     content.style.width = "";
     content.style.transform = "";
     const needed = content.offsetHeight + padY;
@@ -55,7 +58,7 @@ export function fitCanvas(drop: HTMLElement): void {
   parent.style.height = `${Math.ceil(drop.offsetHeight * scale)}px`;
 }
 
-/** Scale the email stage so the 320px signature uses the available canvas. */
+/** Scale the email stage so the signature fills the available canvas. */
 export function fitStage(root: HTMLElement): void {
   const scroll = root.querySelector<HTMLElement>(".sod-canvas-scroll");
   const stage = root.querySelector<HTMLElement>(".sod-stage");
@@ -66,12 +69,12 @@ export function fitStage(root: HTMLElement): void {
   stage.style.width = "";
   sizer.style.width = "";
   sizer.style.height = "";
-  const availableW = Math.max(160, scroll.clientWidth - 48);
-  const availableH = Math.max(160, scroll.clientHeight - 48);
+  const availableW = Math.max(160, scroll.clientWidth - 24);
+  const availableH = Math.max(160, scroll.clientHeight - 24);
   const neededW = Math.max(mail.offsetWidth, 320);
   const neededH = Math.max(mail.offsetHeight, 180);
-  const scale = Math.min(2.2, Math.max(1, Math.min(availableW / neededW, availableH / neededH)));
-  if (scale <= 1.01) return;
+  const scale = Math.min(2.6, Math.min(availableW / neededW, availableH / neededH));
+  if (Math.abs(scale - 1) < 0.01) return;
   stage.style.transformOrigin = "top center";
   stage.style.transform = `scale(${scale})`;
   sizer.style.width = `${Math.ceil(neededW * scale)}px`;

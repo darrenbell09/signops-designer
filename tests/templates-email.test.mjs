@@ -11,7 +11,7 @@ import {
 
 function assertEmailSafe(html, label) {
   assert.match(html, /<table[^>]*role="presentation"/, label);
-  assert.match(html, /width="320"/, label);
+  assert.match(html, /width="560"/, label);
   assert.doesNotMatch(html, /<script/i, label);
   assert.doesNotMatch(html, /display:\s*flex/i, label);
   assert.doesNotMatch(html, /display:\s*grid/i, label);
@@ -43,6 +43,54 @@ test("starters vary structure, not only colour", () => {
       .join("/");
   });
   assert.equal(new Set(signatures).size, signatures.length);
+});
+
+test("starter previews use distinct sample companies and people", () => {
+  const people = STARTERS.filter((item) => item.id !== "blank").map((item) => item.previewPerson?.display_name);
+  const companies = STARTERS.filter((item) => item.id !== "blank").map((item) => item.previewBrand?.company);
+  assert.equal(new Set(people).size, people.length);
+  assert.equal(new Set(companies).size, companies.length);
+  assert.ok(people.every(Boolean));
+  assert.ok(companies.every(Boolean));
+});
+
+test("classic contact icons render hosted glyphs", () => {
+  const starter = STARTERS.find((item) => item.id === "classic");
+  assert.ok(starter?.previewPerson && starter.previewBrand);
+  const { html } = renderSignature({
+    document: starter.document,
+    person: starter.previewPerson,
+    brand: starter.previewBrand,
+  });
+  assert.match(html, /assets\/contact\/email\.png/);
+  assert.match(html, /assets\/contact\/phone\.png/);
+  assert.match(html, /assets\/people\/nia-voss\.jpg/);
+  assert.doesNotMatch(html, /• /);
+  assert.doesNotMatch(html, />E /);
+  assert.doesNotMatch(html, />P /);
+});
+
+test("hairline accent columns stay two pixels wide", () => {
+  const starter = STARTERS.find((item) => item.id === "logo-left");
+  assert.ok(starter?.previewPerson && starter.previewBrand);
+  const { html } = renderSignature({
+    document: starter.document,
+    person: starter.previewPerson,
+    brand: starter.previewBrand,
+  });
+  assert.match(html, /width="2"[^>]*background:#C4A46A/);
+});
+
+test("centered starter keeps the wordmark and rule centered", () => {
+  const starter = STARTERS.find((item) => item.id === "centered");
+  assert.ok(starter?.previewPerson && starter.previewBrand);
+  const { html } = renderSignature({
+    document: starter.document,
+    person: starter.previewPerson,
+    brand: starter.previewBrand,
+  });
+  assert.match(html, /align="center"/);
+  assert.match(html, /vale\.svg/);
 });
 
 test("freeform side-by-side and stacked layouts stay email-safe", () => {

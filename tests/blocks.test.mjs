@@ -43,7 +43,7 @@ describe("designer blocks chrome", () => {
     const ops = readFileSync(new URL("../src/model/ops.ts", import.meta.url), "utf8");
     assert.match(ops, /type, size: 72,/);
     const starters = readFileSync(new URL("../src/model/starters.ts", import.meta.url), "utf8");
-    assert.match(starters, /photo\("c_photo", 72\)/);
+    assert.match(starters, /photo\("c_photo", 88/);
     const css = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
     assert.match(css, /\[data-type="photo"\]\.sod-media > \.sod-block-body td\{[^}]*min-width:72px/);
     assert.match(css, /\[data-type="logo"\]\.sod-media > \.sod-block-body td\{width:auto!important\}/);

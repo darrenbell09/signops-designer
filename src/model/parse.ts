@@ -20,7 +20,10 @@ import {
 } from "./style.ts";
 import { parseSocialIconStyle, parseSocialItems } from "./social.ts";
 import {
+  DEFAULT_SIGNATURE_WIDTH,
   LEGACY_SCHEMA_VERSION,
+  MAX_SIGNATURE_WIDTH,
+  MIN_SIGNATURE_WIDTH,
   SCHEMA_VERSION,
   type Block,
   type BlockStyle,
@@ -159,8 +162,8 @@ export function parseBlock(value: unknown): Block {
         label: asString(raw.label, "Learn more"),
         href: asString(raw.href),
         imageUrl: asString(raw.imageUrl),
-        background: isBrandColor(raw.background) ? raw.background : "primary",
-        color: isBrandColor(raw.color) ? raw.color : "ink",
+        background: isStyleColor(raw.background) ? raw.background : "primary",
+        color: isStyleColor(raw.color) ? raw.color : "ink",
         padX: clampInt(raw.padX, 4, 24, 12),
         padY: clampInt(raw.padY, 2, 20, 8),
       };
@@ -270,6 +273,7 @@ export function parseDocument(value: unknown): SignatureDocument {
     id: asString(doc.id) || newId("sig"),
     name: asString(doc.name, "Untitled signature"),
     brandKitId: asString(doc.brandKitId, "brightharbor"),
+    width: clampInt(doc.width, MIN_SIGNATURE_WIDTH, MAX_SIGNATURE_WIDTH, DEFAULT_SIGNATURE_WIDTH),
     darkMode: parseDarkMode(doc.darkMode),
     newMessage: parseRows(doc.newMessage, "newMessage", legacy),
     reply: parseRows(doc.reply, "reply", legacy),

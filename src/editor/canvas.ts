@@ -1,10 +1,12 @@
 import { rowFromBlocks } from "../model/layout.ts";
+import { DEFAULT_SIGNATURE_WIDTH } from "../model/types.ts";
 import type { Block, BrandKit, DarkModeColors, DropTarget, LayoutRow, Person, RenderAppearance } from "../model/types.ts";
 import { renderRows } from "../render/html.ts";
 import { el } from "./dom.ts";
 import { collectDropHits, resolveDropHit, type DropGuide } from "./dropHit.ts";
 import { icon } from "./icons.ts";
 import { isHexColor } from "../model/style.ts";
+import { bindPointerDrag } from "./pointerDrag.ts";
 import { DEFAULT_ZOOM, ZOOM_LEVELS, zoomClass, type ZoomLevel } from "./zoom.ts";
 
 export type CanvasActions = {
@@ -39,6 +41,8 @@ export type CanvasState = {
   showFields?: boolean;
   warnDarkLogo?: boolean;
   samplePerson?: boolean;
+  signatureWidth?: number;
+  showMailChrome?: boolean;
 };
 
 function payloadOf(event: DragEvent): string {
@@ -65,6 +69,39 @@ function insertion(label: string, target: DropTarget, actions: CanvasActions): H
   const zone = el("div", { class: "sod-insert", "aria-label": label });
   markDrop(zone, target, actions);
   return zone;
+}
+
+function landingGhost(guide: DropGuide): HTMLElement {
+  return el("div", { class: `sod-land sod-land-${guide}`, "aria-hidden": "true" }, guideLabel(guide));
+}
+
+function clearLanding(drop: HTMLElement): void {
+  for (const node of Array.from(drop.querySelectorAll(".sod-land"))) node.remove();
+}
+
+function placeLanding(drop: HTMLElement, hit: { target: DropTarget; guide: DropGuide }): void {
+  clearLanding(drop);
+  const ghost = landingGhost(hit.guide);
+  if (hit.target.kind === "beside") {
+    const block = drop.querySelector<HTMLElement>(`[data-block="${hit.target.blockId}"]`);
+    if (!block) return;
+    if (hit.target.side === "left") block.before(ghost);
+    else block.after(ghost);
+    return;
+  }
+  if (hit.target.kind === "stack") {
+    const column = drop.querySelector<HTMLElement>(`[data-column="${hit.target.columnId}"]`);
+    if (!column) return;
+    const blocks = Array.from(column.querySelectorAll<HTMLElement>(":scope > .sod-block"));
+    const anchor = blocks[hit.target.index];
+    if (anchor) anchor.before(ghost);
+    else column.append(ghost);
+    return;
+  }
+  const rows = Array.from(drop.querySelectorAll<HTMLElement>(":scope > .sod-layout-row"));
+  const anchor = rows[hit.target.index];
+  if (anchor) anchor.before(ghost);
+  else drop.append(ghost);
 }
 
 function guideLabel(guide: DropGuide): string {
@@ -137,6 +174,7 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   const pane = el("div", {
     class: `sod-canvas${state.appearance === "dark" ? " dark-stage" : ""} ${zoomClass(state.mobile ? 100 : zoom)}`.trim(),
   });
+  const width = state.mobile ? 360 : (state.signatureWidth ?? DEFAULT_SIGNATURE_WIDTH);
   const note = state.mobile
     ? "Mobile 360px layout. Zoom controls do not apply."
     : state.appearance === "dark"
@@ -146,15 +184,21 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
     ? ` ${state.person.display_name || "Sample person"}${state.person.job_title ? ` · ${state.person.job_title}` : ""} · sample data.`
     : "";
   const scroll = el("div", { class: "sod-canvas-scroll" });
-  scroll.append(el("p", { class: "sod-note" }, `${note}${sample}`));
+  scroll.append(el("p", { class: "sod-note sod-canvas-note" }, `${note}${sample}`));
   const stage = el("div", { class: "sod-stage" });
   const mail = el("div", { class: `sod-mail${state.mobile ? " mobile" : ""}${state.appearance === "dark" ? " dark" : ""}` });
-  const bar = el("div", { class: "sod-mail-bar" });
-  bar.append(el("span", { class: "sod-mail-dot" }), el("span", { class: "sod-mail-dot" }), el("span", { class: "sod-mail-dot" }));
-  bar.append(el("span", { class: "sod-mail-title" }, "Message"));
-  bar.append(el("span", { class: "sod-mail-width" }, state.mobile ? "360px preview" : "Email width 320px"));
+  mail.style.width = `${width + 24}px`;
+  mail.style.maxWidth = "100%";
   const body = el("div", { class: "sod-mail-body" });
-  body.append(el("p", { class: "sod-note" }, "To: partner@external.example · Subject: Q1 plan"));
+  if (state.showMailChrome) {
+    const bar = el("div", { class: "sod-mail-bar" });
+    bar.append(el("span", { class: "sod-mail-title" }, "Message"));
+    bar.append(el("span", { class: "sod-mail-width" }, state.mobile ? "360px preview" : `Signature ${width}px`));
+    mail.append(bar);
+    body.append(el("p", { class: "sod-note sod-mail-meta" }, "To: partner@external.example · Subject: Q1 plan"));
+  } else {
+    body.append(el("p", { class: "sod-mail-width-quiet" }, state.mobile ? "360px preview" : `${width}px signature`));
+  }
   const drop = el("div", { class: "sod-drop" });
   const selected = new Set(state.selectedIds ?? (state.selectedId ? [state.selectedId] : []));
   drop.addEventListener(
@@ -164,6 +208,7 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
       pane.closest(".sod-root")?.classList.add("sod-dragging");
       const hit = hitFromEvent(drop, event);
       paintGuide(drop, hit.guide, hit.rect as DOMRect | null);
+      placeLanding(drop, hit);
       drop.dataset.dropKind = hit.target.kind;
     },
     true,
@@ -172,6 +217,7 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
     if (event.target === drop) {
       pane.closest(".sod-root")?.classList.remove("sod-dragging");
       hideGuide(drop);
+      clearLanding(drop);
     }
   });
   drop.addEventListener(
@@ -179,6 +225,7 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
     (event) => {
       pane.closest(".sod-root")?.classList.remove("sod-dragging");
       hideGuide(drop);
+      clearLanding(drop);
       const payload = payloadOf(event);
       if (!payload) return;
       event.preventDefault();
@@ -195,7 +242,7 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   });
   if (!state.rows.length) drop.append(el("p", { class: "sod-empty" }, "Drop a block here to start the signature."));
   body.append(drop);
-  mail.append(bar, body);
+  mail.append(body);
   stage.append(mail);
   const sizer = el("div", { class: "sod-stage-sizer" });
   sizer.append(stage);
@@ -337,6 +384,9 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
     card.closest(".sod-root")?.classList.remove("sod-dragging");
     window.getSelection()?.removeAllRanges();
   });
+  if (!editing) {
+    bindPointerDrag(card, `block:${block.id}`, block.type, null, actions.drop);
+  }
   card.setAttribute("role", "button");
   card.setAttribute("aria-label", `${block.type} block`);
   card.setAttribute("aria-pressed", selected ? "true" : "false");
@@ -396,19 +446,25 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
       appearance: state.appearance,
       mobile: state.mobile,
       darkMode: state.darkMode,
+      width: state.signatureWidth ?? DEFAULT_SIGNATURE_WIDTH,
     });
   }
   if (block.type === "logo" && state.warnDarkLogo) {
     body.append(
-      el(
-        "span",
-        {
-          class: "sod-logo-warn",
-          title: "Logo may disappear on dark backgrounds",
-          "aria-label": "Dark logo warning",
-        },
-        "!",
-      ),
+      el("span", {
+        class: "sod-logo-warn",
+        title: "This logo may fade on dark backgrounds",
+        "aria-label": "Logo contrast hint",
+      }),
+    );
+  }
+  if (block.type === "logo" && !block.alt.trim()) {
+    body.append(
+      el("span", {
+        class: "sod-logo-hint",
+        title: "Add alt text for this logo",
+        "aria-label": "Missing alt text",
+      }),
     );
   }
   const mini = el("div", { class: "sod-mini", role: "toolbar", "aria-label": `${block.type} actions` });

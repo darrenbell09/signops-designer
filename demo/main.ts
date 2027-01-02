@@ -220,7 +220,7 @@ function loadingView(): HTMLElement {
 
 function shell(): HTMLElement {
   const root = document.createElement("div");
-  root.className = "app";
+  root.className = state.route === "designer" ? "app designer-focus" : "app";
   root.append(topBar(), body());
   return root;
 }

@@ -21,7 +21,7 @@ test("layout HTML uses nested presentation tables and column widths", () => {
     brand: SAMPLE_BRAND,
   });
   assert.match(html, /role="presentation"/);
-  assert.match(html, /width="320"/);
+  assert.match(html, /width="560"/);
   assert.match(html, /valign="top"/);
   const tables = html.match(/<table/g) ?? [];
   assert.ok(tables.length >= 4);

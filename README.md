@@ -9,7 +9,7 @@ This repository holds the editor library and a static demo. It is not wired into
 - A TypeScript signature document model with schema version 2, including row and column layouts
 - A renderer that emits table-based HTML and a plain-text alternative
 - An allowlist HTML sanitizer on the render path
-- An embeddable designer: a large canvas with Fit / 100% / 125% / 150% zoom, collapsible side panels, freeform-feeling drag and drop that snaps into rows and columns, a gallery of distinct starter layouts with large thumbnails, an inspector `+ Insert field` menu, brand kit styles, undo/redo, version history, reply versus new-message layouts, and client preview simulations including a remapped dark-mode preview
+- An embeddable designer: a large canvas with Fit / 100% / 125% / 150% zoom, a default 560px signature width, collapsible side panels, focus mode, freeform-feeling drag and drop that snaps into rows and columns, a gallery of distinct starter layouts with large thumbnails and Photo / Brand / Campaign / Industry / Compact filters, an inspector `+ Insert field` menu, brand kit styles, undo/redo, version history, reply versus new-message layouts, and client preview simulations including a remapped dark-mode preview
 
 ## Layout model
 
@@ -37,7 +37,7 @@ npm run demo
 
 `npm run demo` builds, then serves `dist/` at [http://127.0.0.1:4173](http://127.0.0.1:4173).
 
-The prototype is a static site. You can also copy `dist/` to any host that serves files. No backend is required. Asset paths are relative, so the same `dist/` folder works at a domain root or in a subdirectory. Signature HTML points social icons at `./assets/social/`. When a signature is sent, rewrite those paths to absolute https URLs on the host that serves the PNG files. Outlook desktop needs those hosted images.
+The prototype is a static site. You can also copy `dist/` to any host that serves files. No backend is required. Asset paths are relative, so the same `dist/` folder works at a domain root or in a subdirectory. Signature HTML points social icons at `./assets/social/` and contact glyphs at `./assets/contact/`. When a signature is sent, rewrite those paths to absolute https URLs on the host that serves the PNG files. Outlook desktop needs those hosted images.
 
 Brand social icons (`assets/social/brand/*.png`) are @2x tiles (~26px rendered): white fill, light edge, glyph centered. They stay readable when a client paints a dark message pane and strips CSS. Rebuild them with `python3 scripts/raster-brand-tiles.py` (Pillow) after editing `assets/social/glyphs/brand/`. Mono and badge sets are unchanged and still swap or recolor for dark preview.
 
@@ -78,7 +78,7 @@ npm run typecheck
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE). Inter and JetBrains Mono fonts are under the SIL Open Font License 1.1. Social marks are rasterized from Simple Icons 13.21.0, which is CC0. The globe mark is original. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Apache License 2.0. See [LICENSE](LICENSE). Inter and JetBrains Mono fonts are under the SIL Open Font License 1.1. Social marks are rasterized from Simple Icons 13.21.0, which is CC0. The globe mark is original. Sample photography is from Pexels. Template logos are original SVGs. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [CREDITS.md](CREDITS.md).
 
 Design tokens for the console and designer live in [`tokens/signops.tokens.css`](tokens/signops.tokens.css) and [`tokens/signops.tokens.json`](tokens/signops.tokens.json). See [`docs/tokens.md`](docs/tokens.md). Designer shell notes: [`docs/designer-shell.md`](docs/designer-shell.md). Blocks / toolbar / undo: [`docs/designer-blocks.md`](docs/designer-blocks.md). Deliverability + dark-logo badge: [`docs/designer-deliverability.md`](docs/designer-deliverability.md). Gallery + version history: [`docs/designer-gallery-history.md`](docs/designer-gallery-history.md).
 

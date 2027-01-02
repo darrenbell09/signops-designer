@@ -98,7 +98,7 @@ test("missing photo omits the image column instead of initials", () => {
   assert.doesNotMatch(html, /<img[^>]*height="76"/);
   assert.match(html, /Nia Voss/);
   // Surviving text column spans the full signature width (no reserved empty photo slot).
-  assert.match(html, /width="320"/);
+  assert.match(html, /width="560"/);
 });
 
 test("photo present keeps the image column", () => {

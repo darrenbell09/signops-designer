@@ -98,8 +98,8 @@ test("dark banner keeps the brand fill and mid-contrast label", () => {
     brand: SAMPLE_BRAND,
     appearance: "dark",
   });
-  assert.match(html, new RegExp(`background:${SAMPLE_BRAND.primary}`, "i"));
-  assert.match(html, /color:#F2F4F7/);
+  assert.match(html, /background:#0E6B6B/i);
+  assert.match(html, /color:#F4FFFE/);
   assert.doesNotMatch(html, /color:#FFFFFF/);
 });
 

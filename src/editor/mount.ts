@@ -35,11 +35,13 @@ import {
 } from "../model/ops.ts";
 import { cloneDocument, parseDocument, serializeDocument } from "../model/parse.ts";
 import { LAYOUT_PRESETS } from "../model/presets.ts";
-import { STARTERS, blankDocument } from "../model/starters.ts";
+import { STARTERS, blankDocument, starterPreview, type StarterCategory } from "../model/starters.ts";
 import { FIELD_TOKENS, SAMPLE_BRAND, SAMPLE_PERSON } from "../model/tokens.ts";
+import { DEFAULT_SIGNATURE_WIDTH, MAX_SIGNATURE_WIDTH, MIN_SIGNATURE_WIDTH } from "../model/types.ts";
 import type { Block, BlockType, BrandKit, DarkModeColors, DropTarget, LayoutRow, Person, RenderVariant, SignatureDocument, WidthPreset } from "../model/types.ts";
 import { renderHtml, renderRows } from "../render/html.ts";
 import { renderCanvas } from "./canvas.ts";
+import { bindPointerDrag } from "./pointerDrag.ts";
 import { el, isTypingTarget } from "./dom.ts";
 import { commitEdit, createEditSession, draftEdit } from "./editing.ts";
 import { expandZoomScroll, fitFrame, fitStage } from "./fitPreview.ts";
@@ -109,7 +111,7 @@ function fitEditorPreviews(root: HTMLElement, zoom: ZoomLevel, mobile: boolean):
 
 export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}): DesignerHandle {
   const samplePerson = options.person === undefined;
-  const person = options.person ?? SAMPLE_PERSON;
+  let person = options.person ?? SAMPLE_PERSON;
   let brand = { ...(options.brand ?? SAMPLE_BRAND) };
   let history: HistoryState = createHistory(options.document ? parseDocument(options.document) : blankDocument());
   let versions: VersionRecord[] = options.document
@@ -117,6 +119,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     : [snapshotVersion(history.present, "Opened", { status: "current", author: "Nia Voss" })];
   let selectedVersionId: string | null = versions[0]?.id ?? null;
   let galleryPick: string | null = STARTERS.some((item) => item.id === "classic") ? "starter:classic" : STARTERS[0] ? `starter:${STARTERS[0].id}` : null;
+  let galleryFilter: "all" | StarterCategory = "all";
   let selectedId: string | null = firstBlockId(history.present.newMessage);
   let selectedIds: string[] = selectedId ? [selectedId] : [];
   let selectedRowId: string | null = null;
@@ -139,6 +142,8 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   let editingName = false;
   let namingForPublish = false;
   let focusInline = false;
+  let focusMode = false;
+  let showMailChrome = false;
   const editSession = createEditSession();
 
   const wrap = el("div", { class: "sod-root" });
@@ -175,6 +180,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
 
   function render(): void {
     wrap.replaceChildren();
+    wrap.classList.toggle("sod-focus", focusMode);
     wrap.append(topBar(), previewBar());
     wrap.append(mobileTabs());
     const grid = el("div", {
@@ -238,6 +244,19 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       history = redo(history);
       render();
     });
+    const focusBtn = el("button", { class: "sod-btn", type: "button" }, focusMode ? "Exit focus" : "Focus");
+    focusBtn.setAttribute("aria-pressed", focusMode ? "true" : "false");
+    focusBtn.addEventListener("click", () => {
+      focusMode = !focusMode;
+      if (focusMode) {
+        leftOpen = false;
+        rightOpen = false;
+      } else {
+        leftOpen = true;
+        rightOpen = true;
+      }
+      render();
+    });
     const historyBtn = el("button", { class: "sod-btn", type: "button" }, "Version history");
     historyBtn.addEventListener("click", () => {
       showHistory = true;
@@ -252,7 +271,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     saveBtn.addEventListener("click", () => publish());
     actions.append(modeTrack, undoBtn, redoBtn);
     if (savedNote) actions.append(el("span", { class: "sod-save-note", role: "status" }, savedNote));
-    actions.append(historyBtn, sendTest, saveBtn);
+    actions.append(focusBtn, historyBtn, sendTest, saveBtn);
     if (options.topEnd) actions.append(options.topEnd());
     bar.append(titleWrap, actions);
     return bar;
@@ -317,7 +336,25 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       showFields = !showFields;
       render();
     });
-    right.append(clientTrack, themeTrack, fieldsBtn);
+    const widthSelect = el("select", { class: "sod-width-select", "aria-label": "Signature width" });
+    for (const value of [500, 560, 600]) {
+      const option = el("option", { value: String(value) }, `${value}px`);
+      if ((history.present.width ?? DEFAULT_SIGNATURE_WIDTH) === value) option.setAttribute("selected", "selected");
+      widthSelect.append(option);
+    }
+    widthSelect.value = String(history.present.width ?? DEFAULT_SIGNATURE_WIDTH);
+    widthSelect.addEventListener("change", () => {
+      const next = Number(widthSelect.value);
+      const width = Math.min(MAX_SIGNATURE_WIDTH, Math.max(MIN_SIGNATURE_WIDTH, next));
+      commit({ ...history.present, width });
+    });
+    const chromeBtn = el("button", { class: "sod-tab", type: "button" }, "Mail chrome");
+    chromeBtn.setAttribute("aria-pressed", showMailChrome ? "true" : "false");
+    chromeBtn.addEventListener("click", () => {
+      showMailChrome = !showMailChrome;
+      render();
+    });
+    right.append(clientTrack, themeTrack, widthSelect, chromeBtn, fieldsBtn);
     bar.append(left, right);
     return bar;
   }
@@ -352,6 +389,11 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     }
     const starter = STARTERS.find((item) => item.id === id) ?? STARTERS[0];
     if (!starter) return;
+    if (samplePerson) {
+      const preview = starterPreview(starter.id);
+      brand = { ...preview.brand };
+      person = { ...preview.person };
+    }
     history = createHistory({ ...cloneDocument(starter.document), name: starter.name });
     versions = sampleVersionHistory(history.present);
     selectedVersionId = versions[0]?.id ?? null;
@@ -378,15 +420,39 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       el(
         "p",
         { class: "sod-note" },
-        `Rendered with the ${brand.company || brand.name} brand kit and ${person.display_name || "sample person"}. Example data.`,
+        "Each layout is shown with its own sample company, logo, and photography. Applying a layout keeps the structure; your brand kit still supplies the live logo and details.",
       ),
     );
+    const filters = el("div", { class: "sod-gallery-filters", role: "toolbar", "aria-label": "Filter starting layouts" });
+    const filterOptions: Array<["all" | StarterCategory, string]> = [
+      ["all", "All"],
+      ["photo", "Photo"],
+      ["brand", "Brand"],
+      ["campaign", "Campaign"],
+      ["industry", "Industry"],
+      ["compact", "Compact"],
+    ];
+    for (const [id, label] of filterOptions) {
+      const chip = el("button", {
+        class: "sod-gallery-filter",
+        type: "button",
+        "aria-pressed": galleryFilter === id ? "true" : "false",
+      }, label);
+      chip.addEventListener("click", () => {
+        galleryFilter = id;
+        render();
+      });
+      filters.append(chip);
+    }
+    body.append(filters);
     const grid = el("div", { class: "sod-gallery" });
-    for (const starter of STARTERS) {
+    const visible = STARTERS.filter((starter) => galleryFilter === "all" || starter.category === galleryFilter);
+    for (const starter of visible) {
       const rows = variant === "reply" ? starter.document.reply : starter.document.newMessage;
       const pick = `starter:${starter.id}`;
+      const preview = starterPreview(starter.id);
       grid.append(
-        galleryCard(pick, starter.name, starter.blurb, rows, starter.id === "classic", () => {
+        galleryCard(pick, starter.name, starter.blurb, rows, starter.id === "classic", preview, starter.document.width, () => {
           galleryPick = pick;
           render();
         }),
@@ -414,6 +480,8 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     blurb: string,
     rows: LayoutRow[],
     isDefault: boolean,
+    preview: { brand: BrandKit; person: Person },
+    width: number,
     onPick: () => void,
   ): HTMLElement {
     const selected = galleryPick === id;
@@ -432,10 +500,11 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     if (isDefault) head.append(el("span", { class: "sod-badge sod-badge-ok" }, "Default"));
     const thumb = el("div", { class: "sod-thumb sod-thumb-lg" });
     thumb.innerHTML = renderRows(rows, {
-      person,
-      brand,
+      person: preview.person,
+      brand: preview.brand,
       variant: "newMessage",
-      galleryPlaceholders: !brand.logoUrl || !person.photo_url,
+      width,
+      galleryPlaceholders: !preview.brand.logoUrl || !preview.person.photo_url,
     });
     card.append(head, el("p", { class: "sod-note" }, blurb), thumb);
     return card;
@@ -497,6 +566,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         wrap.classList.add("sod-dragging");
       });
       tile.addEventListener("dragend", () => wrap.classList.remove("sod-dragging"));
+      bindPointerDrag(tile, `palette:${item.type}`, item.label, wrap, (payload, target) => applyDrop(payload, target));
       tile.addEventListener("click", () => addPaletteBlock(item.type));
       tile.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {
@@ -584,6 +654,8 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         showFields,
         warnDarkLogo: brand.logoDarkOnTransparent === true,
         samplePerson,
+        signatureWidth: history.present.width ?? DEFAULT_SIGNATURE_WIDTH,
+        showMailChrome,
       },
       {
         selectBlock: (id, additive = false) => {
@@ -792,7 +864,12 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         el("p", { class: "sod-note" }, `${selected.author ?? "IT admin"} · ${formatLocalTime(selected.savedAt)}`),
       );
       const thumb = el("div", { class: "sod-thumb sod-history-thumb" });
-      thumb.innerHTML = renderRows(selected.document.newMessage, { person, brand, variant: "newMessage" });
+      thumb.innerHTML = renderRows(selected.document.newMessage, {
+        person,
+        brand,
+        variant: "newMessage",
+        width: selected.document.width,
+      });
       detail.append(thumb);
       if (selected.summary?.length) {
         const changes = el("ul", { class: "sod-history-summary" });

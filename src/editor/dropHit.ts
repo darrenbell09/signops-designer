@@ -72,25 +72,25 @@ export function resolveDropHit(
   columns: ColumnHit[],
   rows: RowHit[],
 ): DropHit {
-  const overBlock = blocks.find((block) => contains(block.rect, x, y, 2));
+  const overBlock = blocks.find((block) => contains(block.rect, x, y, 10));
   if (overBlock) {
     const relX = overBlock.rect.width ? (x - overBlock.rect.left) / overBlock.rect.width : 0.5;
     const relY = overBlock.rect.height ? (y - overBlock.rect.top) / overBlock.rect.height : 0.5;
     const canSplit = overBlock.columnCount < 4;
-    if (canSplit && relX <= 0.28) {
+    if (canSplit && relX <= 0.34) {
       return { target: { kind: "beside", blockId: overBlock.blockId, side: "left" }, guide: "left", rect: overBlock.rect };
     }
-    if (canSplit && relX >= 0.72) {
+    if (canSplit && relX >= 0.66) {
       return { target: { kind: "beside", blockId: overBlock.blockId, side: "right" }, guide: "right", rect: overBlock.rect };
     }
-    if (relY <= 0.32) {
+    if (relY <= 0.38) {
       return {
         target: { kind: "stack", columnId: overBlock.columnId, index: overBlock.blockIndex },
         guide: "above",
         rect: overBlock.rect,
       };
     }
-    if (relY >= 0.68) {
+    if (relY >= 0.62) {
       return {
         target: { kind: "stack", columnId: overBlock.columnId, index: overBlock.blockIndex + 1 },
         guide: "below",
@@ -104,7 +104,7 @@ export function resolveDropHit(
     };
   }
 
-  const overColumn = columns.find((column) => contains(column.rect, x, y, 4));
+  const overColumn = columns.find((column) => contains(column.rect, x, y, 16));
   if (overColumn) {
     return {
       target: { kind: "stack", columnId: overColumn.columnId, index: overColumn.blockCount },
@@ -120,27 +120,27 @@ export function resolveDropHit(
   const ordered = [...rows].sort((a, b) => a.rect.top - b.rect.top);
   const first = ordered[0];
   const last = ordered[ordered.length - 1];
-  if (first && y < first.rect.top + 8) {
+  if (first && y < first.rect.top + 22) {
     return { target: { kind: "row", index: first.rowIndex }, guide: "row", rect: first.rect };
   }
   for (let i = 0; i < ordered.length - 1; i += 1) {
     const current = ordered[i];
     const next = ordered[i + 1];
     if (!current || !next) continue;
-    if (y >= current.rect.bottom - 6 && y <= next.rect.top + 6) {
+    if (y >= current.rect.bottom - 18 && y <= next.rect.top + 18) {
       return { target: { kind: "row", index: next.rowIndex }, guide: "row", rect: next.rect };
     }
   }
-  if (last && y > last.rect.bottom - 8) {
+  if (last && y > last.rect.bottom - 22) {
     return { target: { kind: "row", index: last.rowIndex + 1 }, guide: "below", rect: last.rect };
   }
 
-  const overRow = ordered.find((row) => contains(row.rect, x, y, 6));
+  const overRow = ordered.find((row) => contains(row.rect, x, y, 18));
   if (overRow) {
     const rowColumns = columns.filter((column) => column.rowId === overRow.rowId);
     const nearest = rowColumns.sort((a, b) => Math.abs((a.rect.left + a.rect.right) / 2 - x) - Math.abs((b.rect.left + b.rect.right) / 2 - x))[0];
     if (nearest) {
-      if (rowColumns.length < 4 && x < nearest.rect.left + nearest.rect.width * 0.22) {
+      if (rowColumns.length < 4 && x < nearest.rect.left + nearest.rect.width * 0.3) {
         const block = blocks.find((item) => item.columnId === nearest.columnId);
         if (block) return { target: { kind: "beside", blockId: block.blockId, side: "left" }, guide: "left", rect: nearest.rect };
       }

@@ -114,8 +114,8 @@ export type BannerBlock = BlockBase & {
   label: string;
   href: string;
   imageUrl: string;
-  background: BrandColor;
-  color: BrandColor;
+  background: StyleColor;
+  color: StyleColor;
   padX: number;
   padY: number;
 };
@@ -180,11 +180,17 @@ export type DarkModeColors = {
   icon: string;
 };
 
+export const DEFAULT_SIGNATURE_WIDTH = 560;
+export const MIN_SIGNATURE_WIDTH = 320;
+export const MAX_SIGNATURE_WIDTH = 640;
+
 export type SignatureDocument = {
   schemaVersion: typeof SCHEMA_VERSION;
   id: string;
   name: string;
   brandKitId: string;
+  /** Outer signature table width in pixels. Missing values load as 560. */
+  width: number;
   darkMode: DarkModeColors;
   newMessage: LayoutRow[];
   reply: LayoutRow[];
@@ -249,6 +255,8 @@ export type RenderOptions = {
   appearance?: RenderAppearance;
   mobile?: boolean;
   darkMode?: DarkModeColors;
+  /** Outer table width. Defaults to the document width, or 560. */
+  width?: number;
   /** Gallery thumbs only: draw dashed logo/photo tiles when media is missing. */
   galleryPlaceholders?: boolean;
 };
