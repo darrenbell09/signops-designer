@@ -266,10 +266,17 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
           chip.addEventListener("click", () => {
             const box = body.querySelector<HTMLElement>(".sod-token-editor");
             const base = box ? readTokenEditor(box) : selected.content;
-            const next = `${base}{{${token.key}}}`;
+            const gap = base && !/\s$/.test(base) ? " " : "";
+            const next = `${base}${gap}{{${token.key}}}`;
             if (box) fillTokenEditor(box, next);
             actions.patchBlock(selected.id, { content: next });
             actions.commitText?.();
+            const used = body.parentElement?.parentElement?.querySelector(".sod-fields-used");
+            if (used) {
+              const keys = [...next.matchAll(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi)].map((match) => match[1] ?? "");
+              used.replaceChildren();
+              for (const key of [...new Set(keys)]) used.append(el("span", { class: "sod-token sod-token-chip" }, tokenLabel(key)));
+            }
             insert.open = false;
           });
           list.append(chip);
@@ -354,7 +361,7 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
     }
     if (selected.type === "text" || selected.type === "legal") {
       body.append(el("p", { class: "sod-label" }, "FIELDS IN THIS BLOCK"));
-      const used = el("div", { class: "sod-tokens" });
+      const used = el("div", { class: "sod-tokens sod-fields-used" });
       const keys = [...selected.content.matchAll(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi)].map((m) => m[1]);
       for (const key of [...new Set(keys)]) {
         used.append(el("span", { class: "sod-token sod-token-chip" }, tokenLabel(key ?? "")));

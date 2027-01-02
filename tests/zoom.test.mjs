@@ -35,7 +35,7 @@ describe("designer zoom", () => {
     assert.match(css, /\.sod-canvas-scroll\{[^}]*overflow:auto/);
     assert.match(css, /\.sod-pane\{[^}]*z-index:3/);
     assert.match(css, /\.sod-stage-sizer\{/);
-    assert.match(css, /\.sod-zoom-125 \.sod-stage\{transform:scale\(1\.25\);width:80%\}/);
+    assert.match(css, /\.sod-zoom-125 \.sod-stage\{transform:scale\(1\.25\);transform-origin:top center;width:max-content\}/);
     const canvas = readFileSync(new URL("../src/editor/canvas.ts", import.meta.url), "utf8");
     assert.match(canvas, /sod-canvas-scroll/);
     const preview = readFileSync(new URL("../src/editor/fitPreview.ts", import.meta.url), "utf8");
@@ -71,7 +71,7 @@ describe("designer zoom", () => {
     const canvas = readFileSync(new URL("../src/editor/canvas.ts", import.meta.url), "utf8");
     assert.match(css, /\.sod-block\.sod-media\.selected\{padding-top:0\}/);
     assert.doesNotMatch(css, /\.sod-block-tag/);
-    assert.match(canvas, /stage\.append\(selectionBar/);
+    assert.match(canvas, /host\.append\(selectionBar/);
     assert.doesNotMatch(canvas, /sod-block-tag/);
   });
 });

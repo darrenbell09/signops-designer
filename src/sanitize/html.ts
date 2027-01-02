@@ -26,7 +26,7 @@ const ALLOWED_ATTRS: Record<string, Set<string>> = {
   p: new Set(["style"]),
 };
 
-const SAFE_STYLE = /^(?:(?:color|background(?:-color)?|font(?:-family|-size|-weight|-style)?|text-decoration|text-align|line-height|padding(?:-(?:top|right|bottom|left))?|margin(?:-(?:top|right|bottom|left))?|border(?:-(?:top|right|bottom|left|collapse|spacing|radius|style|width|color))?|width|height|max-width|display|vertical-align|letter-spacing)\s*:\s*[^;]+;?\s*)+$/i;
+const SAFE_STYLE = /^(?:(?:color|background(?:-color)?|font(?:-family|-size|-weight|-style)?|text-decoration|text-align|line-height|padding(?:-(?:top|right|bottom|left))?|margin(?:-(?:top|right|bottom|left))?|border(?:-(?:top|right|bottom|left|collapse|spacing|radius|style|width|color))?|width|height|max-width|display|vertical-align|letter-spacing|object-fit|object-position)\s*:\s*[^;]+;?\s*)+$/i;
 
 export function escapeHtml(value: string): string {
   return value
@@ -130,7 +130,7 @@ function tokenize(html: string): Token[] {
     let attrMatch: RegExpExecArray | null;
     while ((attrMatch = attrRe.exec(rawAttrs))) {
       const name = (attrMatch[1] ?? "").toLowerCase();
-      const value = attrMatch[2] ?? attrMatch[3] ?? attrMatch[4] ?? "";
+      const value = decodeText(attrMatch[2] ?? attrMatch[3] ?? attrMatch[4] ?? "");
       attrs.push([name, value]);
     }
     const selfClosing = /\/\s*$/.test(rawAttrs) || tag === "img" || tag === "br";

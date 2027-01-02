@@ -17,7 +17,7 @@ describe("designer blocks chrome", () => {
 
   it("floats the selection toolbar and shows a thin mid-drag insertion line", () => {
     const css = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
-    assert.match(css, /\.sod-mini\{[^}]*align-self:flex-end/);
+    assert.match(css, /\.sod-mini\{position:absolute;right:0;top:-34px/);
     assert.doesNotMatch(css, /\.sod-block-tag/);
     assert.match(css, /\.sod-insert\{/);
     assert.match(css, /\.sod-root\.sod-dragging \.sod-insert\.is-over/);

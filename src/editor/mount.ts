@@ -42,7 +42,7 @@ import { DEFAULT_SIGNATURE_WIDTH, MAX_SIGNATURE_WIDTH, MIN_SIGNATURE_WIDTH } fro
 import type { Block, BlockType, BrandKit, DarkModeColors, DropTarget, LayoutRow, Person, RenderVariant, SignatureDocument, WidthPreset } from "../model/types.ts";
 import { renderHtml, renderRows } from "../render/html.ts";
 import { renderCanvas } from "./canvas.ts";
-import { bindPointerDrag } from "./pointerDrag.ts";
+import { bindPointerDrag, clearDesignerDrag } from "./pointerDrag.ts";
 import { el, isTypingTarget } from "./dom.ts";
 import { commitEdit, createEditSession, draftEdit } from "./editing.ts";
 import { expandZoomScroll, fitFrame, fitStage, sizeArtboard } from "./fitPreview.ts";
@@ -95,6 +95,27 @@ const PALETTE: { type: BlockType; label: string }[] = [
   { type: "spacer", label: "Spacer" },
 ];
 
+function placeSelectionBar(root: HTMLElement): void {
+  const bar = root.querySelector<HTMLElement>(".sod-block.selected > .sod-mini");
+  const block = root.querySelector<HTMLElement>(".sod-block.selected");
+  const mail = root.querySelector<HTMLElement>(".sod-mail");
+  if (!bar || !block || !mail) return;
+  const mailBox = mail.getBoundingClientRect();
+  const blockBox = block.getBoundingClientRect();
+  const scale = block.offsetWidth > 0 ? blockBox.width / block.offsetWidth : 1;
+  const barBox = bar.getBoundingClientRect();
+  let top = blockBox.top - barBox.height - 4;
+  if (top < mailBox.top + 6) top = mailBox.top + 6;
+  if (top + barBox.height > mailBox.bottom - 6) top = mailBox.bottom - barBox.height - 6;
+  let left = blockBox.right - barBox.width;
+  if (left < mailBox.left + 6) left = mailBox.left + 6;
+  if (left + barBox.width > mailBox.right - 6) left = mailBox.right - barBox.width - 6;
+  bar.style.top = `${(top - blockBox.top) / scale}px`;
+  bar.style.bottom = "auto";
+  bar.style.right = "auto";
+  bar.style.left = `${(left - blockBox.left) / scale}px`;
+}
+
 function fitEditorPreviews(root: HTMLElement, zoom: ZoomLevel, mobile: boolean): void {
   for (const frame of Array.from(root.querySelectorAll<HTMLElement>(".sod-thumb"))) fitFrame(frame);
   // Fit keeps the email width. The white card grows to the canvas height.
@@ -110,6 +131,7 @@ function fitEditorPreviews(root: HTMLElement, zoom: ZoomLevel, mobile: boolean):
       if (zoom === "fit") fitStage(root);
       else sizeArtboard(root, zoomScale(zoom));
       expandZoomScroll(root, zoom, mobile);
+      placeSelectionBar(root);
     };
     layout();
     requestAnimationFrame(layout);
@@ -216,6 +238,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     if (showHistory) wrap.append(historyView());
     if (namingForPublish) wrap.append(namePrompt());
     fitEditorPreviews(wrap, zoom, client === "mobile");
+    placeSelectionBar(wrap);
     if (focusInline) {
       focusInline = false;
       const inline = wrap.querySelector<HTMLElement>(".sod-inline");
@@ -318,7 +341,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       el("strong", {}, label),
       el("span", { class: "sod-preview-as-chevron", "aria-hidden": "true" }, "▾"),
     );
-    previewAs.title = "Person picker is wired by the host console.";
+    previewAs.title = label;
     previewAs.disabled = true;
     const variantTrack = el("div", { class: "sod-tabs sod-tab-track", role: "radiogroup", "aria-label": "Message type" });
     for (const [id, label] of [["newMessage", "New email"], ["reply", "Reply"]] as const) {
@@ -407,6 +430,9 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
 
   function applyGalleryPick(): void {
     const [kind, id] = (galleryPick ?? "").split(":");
+    commitText();
+    const edited = history.past.length > 0;
+    if (edited && !window.confirm("Replace this design with the selected layout? You can undo this.")) return;
     if (kind === "layout") {
       // layout: picks remain supported for hosts that stored an older gallery id.
       const preset = LAYOUT_PRESETS.find((item) => item.id === id);
@@ -426,9 +452,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       brand = { ...preview.brand };
       person = { ...preview.person };
     }
-    history = createHistory({ ...cloneDocument(starter.document), name: starter.name });
-    versions = sampleVersionHistory(history.present);
-    selectedVersionId = versions[0]?.id ?? null;
+    history = pushHistory(history, { ...cloneDocument(starter.document), id: history.present.id, name: starter.name });
     selectedId = null;
     selectedIds = [];
     selectedRowId = null;
@@ -550,6 +574,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   function addPaletteBlock(type: BlockType): void {
     const block = createBlock(type);
     selectedId = block.id;
+    selectedIds = [block.id];
     focusInline = block.type === "text" || block.type === "legal";
     setTree(appendBlock(tree(), block));
   }
@@ -576,14 +601,22 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         chip.title = `{{${token.key}}}`;
         chip.addEventListener("dragstart", (event) => {
           event.dataTransfer?.setData("text/plain", `field:{{${token.key}}}`);
+          wrap.classList.add("sod-dragging");
         });
+        chip.addEventListener("dragend", () => clearDesignerDrag(wrap));
         chip.addEventListener("click", async () => {
           try {
             await navigator.clipboard.writeText(`{{${token.key}}}`);
-            savedNote = `Copied {{${token.key}}}`;
+            savedNote = `Copied ${token.label}`;
             render();
+            window.setTimeout(() => {
+              if (savedNote === `Copied ${token.label}`) {
+                savedNote = "";
+                render();
+              }
+            }, 2000);
           } catch {
-            savedNote = `Token {{${token.key}}}`;
+            savedNote = token.label;
             render();
           }
         });
@@ -602,7 +635,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         event.dataTransfer?.setData("text/plain", `palette:${item.type}`);
         wrap.classList.add("sod-dragging");
       });
-      tile.addEventListener("dragend", () => wrap.classList.remove("sod-dragging"));
+      tile.addEventListener("dragend", () => clearDesignerDrag(wrap));
       bindPointerDrag(tile, `palette:${item.type}`, item.label, wrap, (payload, target) => applyDrop(payload, target));
       tile.addEventListener("click", () => addPaletteBlock(item.type));
       tile.addEventListener("keydown", (event) => {
@@ -620,6 +653,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       const left = createBlock("text");
       const right = createBlock("contact");
       selectedId = left.id;
+      selectedIds = [left.id];
       setTree([...tree(), createRow([createColumn([left], 50), createColumn([right], 50)])]);
     });
     palette.append(twoCol);
@@ -759,6 +793,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   }
 
   function applyDrop(payload: string, target: DropTarget): void {
+    clearDesignerDrag(wrap);
     window.getSelection()?.removeAllRanges();
     if (payload.startsWith("field:")) {
       const token = payload.slice("field:".length);
@@ -819,6 +854,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         },
         commitText: () => {
           commitText();
+          render();
         },
         advancedOpen,
         setAdvancedOpen: (open) => {
@@ -850,6 +886,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       renderDeliverabilityPanel(history.present, person, brand, {
         selectBlock: (id) => {
           selectedId = id;
+          selectedIds = [id];
           selectedRowId = null;
           selectedColumnId = null;
           showChecks = false;
@@ -1083,6 +1120,24 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   }
 
   const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape") clearDesignerDrag(wrap);
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a" && isTypingTarget(event.target)) {
+      const target = event.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        event.preventDefault();
+        target.select();
+        return;
+      }
+      if (target instanceof HTMLElement && target.isContentEditable) {
+        event.preventDefault();
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        return;
+      }
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
       publish();
@@ -1187,6 +1242,10 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   const onResize = () => fitEditorPreviews(wrap, zoom, client === "mobile");
   window.addEventListener("keydown", onKey);
   window.addEventListener("resize", onResize);
+  const endDrag = () => clearDesignerDrag(wrap);
+  window.addEventListener("dragend", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+  window.addEventListener("blur", endDrag);
   render();
 
   return {

@@ -64,6 +64,8 @@ export function expandZoomScroll(root: HTMLElement, zoom: 100 | 125 | 150 | "fit
   const scale = zoom / 100;
   sizer.style.width = `${Math.ceil(stage.offsetWidth * scale)}px`;
   sizer.style.height = `${Math.ceil(stage.offsetHeight * scale)}px`;
+  sizer.style.marginLeft = "auto";
+  sizer.style.marginRight = "auto";
 }
 
 export function fitCanvas(drop: HTMLElement): void {

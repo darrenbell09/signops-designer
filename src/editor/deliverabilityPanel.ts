@@ -68,7 +68,7 @@ export function renderDeliverabilityPanel(
     body.append(row);
   }
 
-  if (!warnings.length) body.append(item("info", "No deliverability warnings for this layout."));
+  if (!warnings.length) body.append(item("ok", "No deliverability warnings for this layout."));
   pane.append(body);
   return pane;
 }

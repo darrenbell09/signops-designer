@@ -75,6 +75,15 @@ function hide(drop: HTMLElement | null): void {
   for (const node of Array.from(drop?.querySelectorAll(".sod-land") ?? [])) node.remove();
 }
 
+export function clearDesignerDrag(root: Element | null): void {
+  if (!(root instanceof HTMLElement)) return;
+  root.classList.remove("sod-dragging");
+  root.querySelectorAll(".dragging").forEach((node) => node.classList.remove("dragging"));
+  const drop = root.querySelector<HTMLElement>(".sod-drop");
+  hide(drop);
+  for (const ghost of Array.from(document.querySelectorAll(".sod-drag-ghost"))) ghost.remove();
+}
+
 export function bindPointerDrag(
   source: HTMLElement,
   payload: string,
@@ -124,16 +133,27 @@ export function bindPointerDrag(
       const hit = resolveDropHit(moveEvent.clientX, moveEvent.clientY, hits.blocks, hits.columns, hits.rows);
       paint(drop, hit.guide, hit.rect as DOMRect | null);
     };
-    const up = (upEvent: PointerEvent) => {
+    const finish = (upEvent: PointerEvent | null, dropNow: boolean) => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("blur", cancel);
       const drop = host.querySelector<HTMLElement>(".sod-drop");
-      if (session.active && drop) {
+      const wasActive = session.active;
+      if (dropNow && wasActive && drop && upEvent) {
         const hits = collectDropHits(drop);
         const hit = resolveDropHit(upEvent.clientX, upEvent.clientY, hits.blocks, hits.columns, hits.rows);
-        hide(drop);
-        host.classList.remove("sod-dragging");
-        session.ghost?.remove();
+        if (host.dataset.htmlDrop === "1") {
+          clearDesignerDrag(host);
+          source.setAttribute("draggable", "true");
+          return;
+        }
+        host.dataset.pointerDrop = "1";
+        window.setTimeout(() => {
+          delete host.dataset.pointerDrop;
+        }, 300);
+        clearDesignerDrag(host);
         source.setAttribute("draggable", "true");
         source.addEventListener(
           "click",
@@ -146,12 +166,18 @@ export function bindPointerDrag(
         onDrop(session.payload, hit.target);
         return;
       }
-      hide(drop);
-      host.classList.remove("sod-dragging");
-      session.ghost?.remove();
-      if (session.active) source.setAttribute("draggable", "true");
+      clearDesignerDrag(host);
+      if (wasActive) source.setAttribute("draggable", "true");
+    };
+    const up = (upEvent: PointerEvent) => finish(upEvent, true);
+    const cancel = () => finish(null, false);
+    const onKey = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key === "Escape") cancel();
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("blur", cancel);
   });
 }

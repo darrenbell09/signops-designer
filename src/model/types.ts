@@ -257,6 +257,8 @@ export type RenderOptions = {
   darkMode?: DarkModeColors;
   /** Outer table width. Defaults to the document width, or 560. */
   width?: number;
+  /** Canvas column previews may be narrower than the 320px signature minimum. */
+  columnPreview?: boolean;
   /** Gallery thumbs only: draw dashed logo/photo tiles when media is missing. */
   galleryPlaceholders?: boolean;
 };

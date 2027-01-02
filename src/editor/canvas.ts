@@ -1,12 +1,12 @@
 import { rowFromBlocks } from "../model/layout.ts";
 import { DEFAULT_SIGNATURE_WIDTH } from "../model/types.ts";
 import type { Block, BrandKit, DarkModeColors, DropTarget, LayoutRow, Person, RenderAppearance } from "../model/types.ts";
-import { renderRows } from "../render/html.ts";
+import { columnPixelWidths, renderRows } from "../render/html.ts";
 import { el } from "./dom.ts";
 import { collectDropHits, resolveDropHit, type DropGuide } from "./dropHit.ts";
 import { icon } from "./icons.ts";
 import { isHexColor } from "../model/style.ts";
-import { bindPointerDrag } from "./pointerDrag.ts";
+import { bindPointerDrag, clearDesignerDrag } from "./pointerDrag.ts";
 import { fillTokenEditor, readTokenEditor } from "./tokenChips.ts";
 import { DEFAULT_ZOOM, ZOOM_LEVELS, zoomClass, type ZoomLevel } from "./zoom.ts";
 
@@ -50,6 +50,48 @@ function payloadOf(event: DragEvent): string {
   return event.dataTransfer?.getData("text/plain") ?? "";
 }
 
+const warmedImages = new Map<string, HTMLImageElement>();
+
+function warmImage(src: string): HTMLImageElement {
+  const existing = warmedImages.get(src);
+  if (existing) return existing;
+  const image = new Image();
+  image.decoding = "sync";
+  image.src = src;
+  warmedImages.set(src, image);
+  return image;
+}
+
+function keepImages(root: HTMLElement): void {
+  for (const img of Array.from(root.querySelectorAll("img"))) {
+    const src = img.getAttribute("src");
+    if (!src) continue;
+    const warm = warmImage(src);
+    img.decoding = "sync";
+    img.loading = "eager";
+    if (!warm.complete || warm.naturalWidth === 0) continue;
+    const stable = warm.cloneNode(true) as HTMLImageElement;
+    for (const attr of Array.from(img.attributes)) stable.setAttribute(attr.name, attr.value);
+    stable.decoding = "sync";
+    stable.loading = "eager";
+    img.replaceWith(stable);
+  }
+}
+
+function dropAlreadyHandled(node: HTMLElement): boolean {
+  const root = node.closest(".sod-root");
+  return root instanceof HTMLElement && (root.dataset.pointerDrop === "1" || root.dataset.htmlDrop === "1");
+}
+
+function markHtmlDrop(node: HTMLElement): void {
+  const root = node.closest(".sod-root");
+  if (!(root instanceof HTMLElement)) return;
+  root.dataset.htmlDrop = "1";
+  window.setTimeout(() => {
+    delete root.dataset.htmlDrop;
+  }, 300);
+}
+
 function markDrop(node: HTMLElement, target: DropTarget, actions: CanvasActions): void {
   node.addEventListener("dragover", (event) => {
     event.preventDefault();
@@ -61,7 +103,13 @@ function markDrop(node: HTMLElement, target: DropTarget, actions: CanvasActions)
     event.preventDefault();
     event.stopPropagation();
     node.classList.remove("is-over");
+    if (dropAlreadyHandled(node)) {
+      clearDesignerDrag(node.closest(".sod-root"));
+      return;
+    }
     const payload = payloadOf(event);
+    markHtmlDrop(node);
+    clearDesignerDrag(node.closest(".sod-root"));
     if (payload) actions.drop(payload, target);
   });
 }
@@ -196,7 +244,7 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
     bar.append(el("span", { class: "sod-mail-title" }, "Message"));
     bar.append(el("span", { class: "sod-mail-width" }, state.mobile ? "360px preview" : `Signature ${width}px`));
     mail.append(bar);
-    body.append(el("p", { class: "sod-note sod-mail-meta" }, "To: partner@external.example · Subject: Q1 plan"));
+    body.append(el("p", { class: "sod-note sod-mail-meta" }, state.reply ? "To: partner@external.example · Subject: Re: Q1 plan" : "To: partner@external.example · Subject: Q1 plan"));
   }
   const drop = el("div", { class: "sod-drop" });
   drop.addEventListener("click", (event) => {
@@ -225,13 +273,21 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   drop.addEventListener(
     "drop",
     (event) => {
-      pane.closest(".sod-root")?.classList.remove("sod-dragging");
+      const root = pane.closest(".sod-root");
+      clearDesignerDrag(root);
       hideGuide(drop);
       clearLanding(drop);
+      if (root instanceof HTMLElement && root.dataset.pointerDrop === "1") return;
       const payload = payloadOf(event);
       if (!payload) return;
       event.preventDefault();
       event.stopPropagation();
+      if (root instanceof HTMLElement) {
+        root.dataset.htmlDrop = "1";
+        window.setTimeout(() => {
+          delete root.dataset.htmlDrop;
+        }, 300);
+      }
       const hit = hitFromEvent(drop, event);
       actions.drop(payload, hit.target);
     },
@@ -264,7 +320,8 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   mail.append(body);
   if (state.selectedId) {
     const block = state.rows.flatMap((row) => row.columns.flatMap((column) => column.blocks)).find((item) => item.id === state.selectedId);
-    if (block) stage.append(selectionBar(block, actions));
+    const host = block ? drop.querySelector<HTMLElement>(`[data-block="${block.id}"]`) : null;
+    if (block && host) host.append(selectionBar(block, actions));
   }
   stage.append(mail);
   const sizer = el("div", { class: "sod-stage-sizer" });
@@ -312,10 +369,17 @@ function renderRow(
     event.dataTransfer?.setData("text/plain", `row:${row.id}`);
     wrap.closest(".sod-root")?.classList.add("sod-dragging");
   });
-  chrome.addEventListener("dragend", () => wrap.closest(".sod-root")?.classList.remove("sod-dragging"));
+  chrome.addEventListener("dragend", () => clearDesignerDrag(wrap.closest(".sod-root")));
   const cols = el("div", { class: "sod-layout-cols" });
   const gap = Math.max(0, row.gap);
-  cols.style.gridTemplateColumns = row.columns.map((column) => (column.width <= 4 ? "2px" : `${column.width}fr`)).join(` ${gap}px `);
+  const signatureWidth = state.mobile ? 360 : (state.signatureWidth ?? DEFAULT_SIGNATURE_WIDTH);
+  const widths = columnPixelWidths(row, signatureWidth);
+  if (state.mobile) {
+    cols.style.gridTemplateColumns = "1fr";
+    cols.style.gap = "8px";
+  } else {
+    cols.style.gridTemplateColumns = row.columns.map((column) => (column.width <= 4 ? "2px" : `${column.width}fr`)).join(` ${gap}px `);
+  }
   cols.style.alignItems = row.valign === "middle" ? "center" : row.valign === "bottom" ? "end" : "start";
   row.columns.forEach((column, columnIndex) => {
     const col = el("div", {
@@ -331,14 +395,16 @@ function renderRow(
     });
     markDrop(col, { kind: "stack", columnId: column.id, index: column.blocks.length }, actions);
     if (column.width <= 4 && isHexColor(column.background)) {
+      if (state.mobile) return;
       col.classList.add("sod-rule-col");
       cols.append(col);
       if (columnIndex < row.columns.length - 1) cols.append(divider(row, columnIndex, cols, actions));
       return;
     }
+    const columnWidth = state.mobile ? signatureWidth : (widths[columnIndex] ?? signatureWidth);
     col.append(insertion("Drop at start of column", { kind: "stack", columnId: column.id, index: 0 }, actions));
     column.blocks.forEach((block, blockIndex) => {
-      col.append(renderBlock(block, state, actions, selected.has(block.id)));
+      col.append(renderBlock(block, state, actions, selected.has(block.id), columnWidth));
       col.append(insertion("Drop in column", { kind: "stack", columnId: column.id, index: blockIndex + 1 }, actions));
     });
     if (!column.blocks.length && !signatureEmpty) {
@@ -390,7 +456,7 @@ function divider(row: LayoutRow, index: number, cols: HTMLElement, actions: Canv
   return handle;
 }
 
-function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, selected: boolean): HTMLElement {
+function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, selected: boolean, columnWidth: number): HTMLElement {
   const editing = selected && state.selectedId === block.id && (block.type === "text" || block.type === "legal");
   const media = block.type === "logo" || block.type === "photo";
   const card = el("div", {
@@ -409,7 +475,7 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
   });
   card.addEventListener("dragend", () => {
     card.classList.remove("dragging");
-    card.closest(".sod-root")?.classList.remove("sod-dragging");
+    clearDesignerDrag(card.closest(".sod-root"));
     window.getSelection()?.removeAllRanges();
   });
   if (!editing) {
@@ -470,8 +536,10 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
       appearance: state.appearance,
       mobile: state.mobile,
       darkMode: state.darkMode,
-      width: state.signatureWidth ?? DEFAULT_SIGNATURE_WIDTH,
+      width: Math.max(40, columnWidth),
+      columnPreview: true,
     });
+    keepImages(body);
   }
   if (block.type === "logo" && state.warnDarkLogo) {
     body.append(
@@ -482,7 +550,7 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
       }),
     );
   }
-  if (block.type === "logo" && !block.alt.trim()) {
+  if (block.type === "logo" && !block.alt.trim() && !state.brand.company.trim()) {
     body.append(
       el("span", {
         class: "sod-logo-hint",

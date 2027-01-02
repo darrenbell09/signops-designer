@@ -1,5 +1,5 @@
 import { DEFAULT_SIGNATURE_WIDTH, MAX_SIGNATURE_WIDTH, MIN_SIGNATURE_WIDTH } from "../model/types.ts";
-import { defaultDarkModeColors, resolveDarkModeColors } from "../model/darkMode.ts";
+import { defaultDarkModeColors, ensureDarkContrast, resolveDarkModeColors } from "../model/darkMode.ts";
 import { isBrandColor, isHexColor } from "../model/style.ts";
 import { mergeText } from "../model/tokens.ts";
 import type {
@@ -46,18 +46,18 @@ function safeFontStack(value: string): string {
 }
 
 function colorOf(paint: Paint, key: StyleColor): string {
-  if (isHexColor(key)) return key;
+  if (isHexColor(key)) return paint.appearance === "dark" ? ensureDarkContrast(key) : key;
   const token: BrandColor = isBrandColor(key) ? key : "ink";
   if (paint.appearance === "dark") {
     switch (token) {
       case "primary":
-        return paint.darkColors.link;
+        return ensureDarkContrast(paint.darkColors.link);
       case "accent":
-        return safeHex(paint.brand.accent, "#C45C26");
+        return ensureDarkContrast(safeHex(paint.brand.accent, "#C45C26"));
       case "muted":
-        return paint.darkColors.muted;
+        return ensureDarkContrast(paint.darkColors.muted);
       case "ink":
-        return paint.darkColors.text;
+        return ensureDarkContrast(paint.darkColors.text);
       default: {
         const exhaustive: never = token;
         return exhaustive;
@@ -230,7 +230,7 @@ function renderBlock(block: Block, paint: Paint): string {
       const img = safeImageSrc(block.imageUrl || (block.mode === "image" ? paint.brand.bannerUrl : ""));
       const inner =
         block.mode === "image" && img
-          ? `<img src="${escapeHtml(img)}" alt="${label}" width="${paint.contentWidth}" style="display:block;border:0;width:${paint.contentWidth}px;height:auto" />`
+          ? `<img src="${escapeHtml(img)}" alt="${label}" width="${paint.contentWidth}" style="display:block;border:0;width:${paint.contentWidth}px;height:auto;object-fit:cover;object-position:center 32%" />`
           : `<span style="display:inline-block;background:${colorOf({ ...paint, appearance: "light" }, block.background)};color:${colorOf({ ...paint, appearance: "light" }, block.color)};padding:${block.padY}px ${block.padX}px;font-family:${fontOf(paint.brand, block.style.font)};font-size:${block.style.fontSize}px;font-weight:700">${label}</span>`;
       return alignWrap(wrapLink(block.href, inner, paint), block.style.align);
     }
@@ -341,11 +341,42 @@ function renderColumn(column: LayoutColumn, paint: Paint, widthPx: number): stri
   return `<td width="${widthPx}" valign="${column.valign}" style="width:${widthPx}px;${boxCss(column.background, column.borderWidth, column.borderColor, column.spacing.padding, column.spacing.margin, paint)}">${table}</td>`;
 }
 
-function renderRow(row: LayoutRow, paint: Paint): string {
+export function columnPixelWidths(row: LayoutRow, signatureWidth: number): number[] {
+  const columns = row.columns;
+  const gapTotal = row.gap * Math.max(0, columns.length - 1);
+  const ruleWidth = 2;
+  const ruleCount = columns.filter((column) => isRuleColumn(column)).length;
+  const rowBorder = row.borderWidth > 0 && row.borderColor ? row.borderWidth * 2 : 0;
+  const rowWidth = Math.max(40, signatureWidth - row.spacing.padding * 2 - rowBorder);
+  const usable = Math.max(0, rowWidth - gapTotal - ruleCount * ruleWidth);
+  const flexWeight = columns.reduce((sum, column) => sum + (isRuleColumn(column) ? 0 : column.width), 0) || 100;
+  const widths = columns.map((column) => (isRuleColumn(column) ? ruleWidth : Math.max(4, Math.round((usable * column.width) / flexWeight))));
+  const drift = usable - widths.reduce((sum, width, index) => sum + (isRuleColumn(columns[index]!) ? 0 : width), 0);
+  const lastFlex = [...columns.keys()].reverse().find((index) => !isRuleColumn(columns[index]!));
+  if (lastFlex !== undefined) widths[lastFlex] = Math.max(4, (widths[lastFlex] ?? 4) + drift);
+  return widths;
+}
+
+function renderRow(row: LayoutRow, paint: Paint, rowIndex = 0): string {
   if (hidden(row.visibility, paint)) return "";
   // Drop image (and other) columns that render nothing so sent/preview HTML has no empty <td>.
   const columns = row.columns.filter((column) => columnHasContent(column, paint));
   if (!columns.length) return "";
+  const rowGap = rowIndex > 0 ? "padding-top:10px;" : "";
+  if (paint.mobile) {
+    const stacked = columns
+      .filter((column) => !isRuleColumn(column))
+      .map((column, index) => {
+        const cell = renderColumn(column, paint, paint.width);
+        if (!cell) return "";
+        const inner = cell.replace(/^<td\b[^>]*>/, "").replace(/<\/td>$/, "");
+        const gap = index === 0 ? "" : "padding-top:8px;";
+        return `<tr><td style="${gap}">${inner}</td></tr>`;
+      })
+      .join("");
+    if (!stacked) return "";
+    return `<tr><td valign="${row.valign}" style="${rowGap}${boxCss(row.background, row.borderWidth, row.borderColor, row.spacing.padding, row.spacing.margin, paint)}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${paint.width}" style="border-collapse:collapse;width:${paint.width}px">${stacked}</table></td></tr>`;
+  }
   const gapTotal = row.gap * Math.max(0, columns.length - 1);
   const ruleWidth = 2;
   const ruleCount = columns.filter((column) => isRuleColumn(column)).length;
@@ -368,16 +399,16 @@ function renderRow(row: LayoutRow, paint: Paint): string {
     cells.push(cell);
   });
   if (!cells.length) return "";
-  return `<tr><td valign="${row.valign}" style="${boxCss(row.background, row.borderWidth, row.borderColor, row.spacing.padding, row.spacing.margin, paint)}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${rowWidth}" style="border-collapse:collapse;width:${rowWidth}px"><tr>${cells.join("")}</tr></table></td></tr>`;
+  return `<tr><td valign="${row.valign}" style="${rowGap}${boxCss(row.background, row.borderWidth, row.borderColor, row.spacing.padding, row.spacing.margin, paint)}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${rowWidth}" style="border-collapse:collapse;width:${rowWidth}px"><tr>${cells.join("")}</tr></table></td></tr>`;
 }
 
-function signatureWidth(value: number | undefined): number {
+function signatureWidth(value: number | undefined, minimum = MIN_SIGNATURE_WIDTH): number {
   if (!Number.isFinite(value)) return DEFAULT_SIGNATURE_WIDTH;
-  return Math.min(MAX_SIGNATURE_WIDTH, Math.max(MIN_SIGNATURE_WIDTH, Math.round(value as number)));
+  return Math.min(MAX_SIGNATURE_WIDTH, Math.max(minimum, Math.round(value as number)));
 }
 
 export function renderRows(rows: LayoutRow[], options: RenderOptions): string {
-  const width = signatureWidth(options.width);
+  const width = signatureWidth(options.width, options.columnPreview ? 40 : MIN_SIGNATURE_WIDTH);
   const paint: Paint = {
     width,
     contentWidth: width,
@@ -390,7 +421,7 @@ export function renderRows(rows: LayoutRow[], options: RenderOptions): string {
     galleryPlaceholders: options.galleryPlaceholders === true,
   };
   const surface = paint.appearance === "dark" ? DARK_SURFACE : LIGHT_SURFACE;
-  const body = rows.map((row) => renderRow(row, paint)).join("");
+  const body = rows.map((row, index) => renderRow(row, paint, index)).join("");
   return sanitizeHtml(
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="border-collapse:collapse;width:${width}px;background:${surface}">${body}</table>`,
   );
