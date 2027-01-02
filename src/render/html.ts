@@ -222,8 +222,9 @@ function renderBlock(block: Block, paint: Paint): string {
     }
     case "social": {
       const icons = renderSocialBlock(block, paint.person, paint.brand, paint.appearance, paint.darkColors);
-      if (!icons || block.style.align === "left") return icons;
-      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;width:100%"><tr><td align="${block.style.align}">${icons}</td></tr></table>`;
+      if (!icons) return icons;
+      const align = block.style.align;
+      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;width:100%"><tr><td align="${align}" valign="middle" style="text-align:${align}">${icons}</td></tr></table>`;
     }
     case "banner": {
       const label = escapeHtml(mergeText(block.label, paint.person, paint.brand) || "Learn more");

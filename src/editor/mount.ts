@@ -430,6 +430,19 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       showFields = !showFields;
       render();
     });
+    const previewAs = el("button", {
+      class: "sod-preview-as",
+      type: "button",
+      "aria-label": `Preview as ${person.display_name || person.email}`,
+    });
+    const identity = person.display_name
+      ? `${person.display_name}${person.job_title ? ` · ${person.job_title}` : ""}`
+      : person.email;
+    previewAs.append(
+      el("span", { class: "sod-preview-as-label" }, "Preview as"),
+      el("strong", {}, samplePerson ? `${identity} · sample data` : identity),
+    );
+    previewAs.disabled = true;
     panel.append(
       modeTrack,
       undoBtn,
@@ -437,6 +450,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       focusBtn,
       historyBtn,
       sendTest,
+      previewAs,
       el("p", { class: "sod-label" }, "MESSAGE"),
       variantTrack,
       el("p", { class: "sod-label" }, "PREVIEW"),
@@ -869,7 +883,6 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         darkMode: history.present.darkMode ?? defaultDarkModeColors(),
         zoom,
         showFields,
-        warnDarkLogo: brand.logoDarkOnTransparent === true,
         samplePerson,
         signatureWidth: history.present.width ?? DEFAULT_SIGNATURE_WIDTH,
         showMailChrome,

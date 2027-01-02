@@ -258,7 +258,7 @@ export const STARTERS: StarterLayout[] = [
             ],
             width: 50,
           },
-          { blocks: [social("c_social", NETWORKS, "badge-circle")], width: 36 },
+          { blocks: [{ ...social("c_social", NETWORKS, "badge-circle"), style: defaultStyle({ align: "right" }) }], width: 36 },
         ],
         10,
         "middle",
@@ -579,7 +579,7 @@ export const STARTERS: StarterLayout[] = [
       ]),
       split(
         [logo("l_logo", 34, "./assets/logos/meridian.svg"), text("l_brand", "Meridian", { font: "georgia", bold: true, fontSize: 16, color: "#5C2430", paddingY: 0 })],
-        [social("l_social", ["linkedin", "website"], "badge-square")],
+        [{ ...social("l_social", ["linkedin", "website"], "badge-square"), style: defaultStyle({ align: "right" }) }],
         [62, 38],
         12,
         "middle",
@@ -634,7 +634,7 @@ export const STARTERS: StarterLayout[] = [
       stack([divider("a_div", "#F4D6B0")]),
       split(
         [logo("a_logo", 36, "./assets/logos/cedar.svg"), text("a_brand", "Cedar & Co", { font: "georgia", bold: true, fontSize: 16, color: "#7A2E26", paddingY: 0 })],
-        [social("a_social", ["instagram", "linkedin", "website"], "badge-square")],
+        [{ ...social("a_social", ["instagram", "linkedin", "website"], "badge-square"), style: defaultStyle({ align: "right" }) }],
         [58, 42],
         12,
         "middle",
@@ -690,7 +690,7 @@ export const STARTERS: StarterLayout[] = [
           text("re_brand", "Harbor & Pine", { font: "georgia", bold: true, fontSize: 16, color: "#1B4D3E", paddingY: 0 }),
           text("re_line", "Lodges", { fontSize: 11, color: "#5C606A", paddingY: 1 }),
         ],
-        [social("re_social", NETWORKS, "badge-circle")],
+        [{ ...social("re_social", NETWORKS, "badge-circle"), style: defaultStyle({ align: "right" }) }],
         [64, 36],
         12,
         "middle",
@@ -748,7 +748,7 @@ export const STARTERS: StarterLayout[] = [
       ),
       split(
         [logo("cl_logo", 34, "./assets/logos/solace.svg"), text("cl_brand", "Solace", { bold: true, fontSize: 16, color: "#0F5C56", paddingY: 0 })],
-        [social("cl_social", NETWORKS, "badge-square")],
+        [{ ...social("cl_social", NETWORKS, "badge-square"), style: defaultStyle({ align: "right" }) }],
         [58, 42],
         12,
         "middle",
@@ -851,7 +851,7 @@ export const STARTERS: StarterLayout[] = [
       stack([contact("e_contact", ["email", "phone", "website_url"], "inline")]),
       split(
         [logo("e_logo", 34, "./assets/logos/oak-river.svg"), text("e_brand", "Oak & River", { font: "georgia", bold: true, fontSize: 16, color: "#1C2A26", paddingY: 0 })],
-        [social("e_social", ["linkedin", "website"], "badge-square")],
+        [{ ...social("e_social", ["linkedin", "website"], "badge-square"), style: defaultStyle({ align: "right" }) }],
         [62, 38],
         12,
         "middle",
@@ -902,11 +902,11 @@ export const STARTERS: StarterLayout[] = [
           },
           {
             blocks: [
-              social("rail_social_in", ["linkedin"], "badge-square"),
+              { ...social("rail_social_in", ["linkedin"], "badge-square"), style: defaultStyle({ align: "center" }) },
               spacer("rail_social_gap_1", 4),
-              social("rail_social_x", ["x"], "badge-square"),
+              { ...social("rail_social_x", ["x"], "badge-square"), style: defaultStyle({ align: "center" }) },
               spacer("rail_social_gap_2", 4),
-              social("rail_social_web", ["website"], "badge-square"),
+              { ...social("rail_social_web", ["website"], "badge-square"), style: defaultStyle({ align: "center" }) },
             ],
             width: 12,
           },
@@ -968,7 +968,7 @@ export const STARTERS: StarterLayout[] = [
       ]),
       split(
         [logo("m_logo", 40, "./assets/logos/northwind.svg")],
-        [social("m_social", ["linkedin", "website"], "mono")],
+        [{ ...social("m_social", ["linkedin", "website"], "mono"), style: defaultStyle({ align: "right" }) }],
         [28, 72],
         12,
         "middle",

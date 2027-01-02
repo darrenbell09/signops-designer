@@ -32,6 +32,13 @@ describe("designer responsive layout", () => {
     assert.match(css, /\.sod-gallery\{grid-template-columns:minmax\(0,1fr\)\}/);
   });
 
+  it("wraps the preview bar instead of scrolling it sideways from 600px to 1023px", () => {
+    const css = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
+    assert.match(css, /@media \(max-width:1023px\)\{\s*\.sod-bar\{flex-wrap:wrap/);
+    assert.match(css, /@container \(max-width:1023px\)\{\s*\.sod-bar\{flex-wrap:wrap/);
+    assert.match(css, /\.sod-bar \.sod-bar-group\{flex:1 1 100%;flex-wrap:wrap/);
+  });
+
   it("adds a tapped block and returns to the canvas on a compact layout", () => {
     const mount = readFileSync(new URL("../src/editor/mount.ts", import.meta.url), "utf8");
     assert.match(mount, /mobilePane = "canvas"/);

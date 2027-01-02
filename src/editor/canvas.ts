@@ -40,7 +40,6 @@ export type CanvasState = {
   darkMode: DarkModeColors;
   zoom?: ZoomLevel;
   showFields?: boolean;
-  warnDarkLogo?: boolean;
   samplePerson?: boolean;
   signatureWidth?: number;
   showMailChrome?: boolean;
@@ -388,6 +387,7 @@ function renderRow(
     const col = el("div", {
       class: `sod-layout-col${state.selectedColumnId === column.id ? " selected" : ""}`,
       "data-column": column.id,
+      "data-valign": column.valign,
     });
     if (isHexColor(column.background)) col.style.background = column.background;
     if (column.borderWidth > 0 && isHexColor(column.borderColor)) {
@@ -543,24 +543,6 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
       columnPreview: true,
     });
     keepImages(body);
-  }
-  if (block.type === "logo" && state.warnDarkLogo) {
-    body.append(
-      el("span", {
-        class: "sod-logo-warn",
-        title: "This logo may fade on dark backgrounds",
-        "aria-label": "Logo contrast hint",
-      }),
-    );
-  }
-  if (block.type === "logo" && !block.alt.trim() && !state.brand.company.trim()) {
-    body.append(
-      el("span", {
-        class: "sod-logo-hint",
-        title: "Add alt text for this logo",
-        "aria-label": "Missing alt text",
-      }),
-    );
   }
   card.append(besideLeft, body, besideRight);
   return card;

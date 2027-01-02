@@ -299,6 +299,12 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
       body.append(field("Shape", shapePreset(selected.radius, (radius) => actions.patchBlock(selected.id, { radius }))));
       body.append(field("Alt text", textInput(selected.alt, (alt) => actions.patchBlock(selected.id, { alt }))));
       body.append(field("Image link", linkInput(selected.href, (href) => actions.patchBlock(selected.id, { href }))));
+      if (selected.type === "logo" && brand.logoDarkOnTransparent) {
+        body.append(el("p", { class: "sod-note sod-logo-warn-note" }, "This logo may fade on dark backgrounds. Use the light logo in the brand kit if the signature is read in dark mode."));
+      }
+      if (selected.type === "logo" && !selected.alt.trim() && !brand.company.trim()) {
+        body.append(el("p", { class: "sod-note sod-logo-hint-note" }, "Add alt text for this logo."));
+      }
     }
     if (selected.type === "contact") {
       const fields = ["email", "phone", "mobile", "website_url"];
@@ -315,6 +321,9 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
     if (selected.type === "social") {
       renderSocialInspector(body, brand, selected, (patch) => actions.patchBlock(selected.id, patch));
       body.append(slider("Icon size", selected.size, 16, 36, (size) => actions.patchBlock(selected.id, { size })));
+      body.append(field("Alignment", segment(["left", "center", "right"], selected.style.align, (align) => {
+        if (align === "left" || align === "center" || align === "right") patchStyle({ align });
+      })));
     }
     if (selected.type === "banner") {
       body.append(field("Mode", segment(["button", "image"], selected.mode, (mode) => {
