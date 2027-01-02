@@ -74,14 +74,13 @@ test("dark preview lightens the name and keeps tiled brand icons", () => {
     brand: SAMPLE_BRAND,
     appearance: "dark",
   });
-  assert.match(html, /color:#B8C7C2/i);
-  assert.match(html, /assets\/social\/brand\/website\.png/);
-  assert.doesNotMatch(html, /assets\/social\/white\/website\.png/);
+  assert.match(html, /color:#B3C3C7/i);
+  assert.match(html, /assets\/social\/white\/website\.png/);
 });
 
 test("inline contact fields stay separated", () => {
   const { html } = renderSignature({
-    document: starterById("promo"),
+    document: starterById("compact"),
     person: SAMPLE_PERSON,
     brand: SAMPLE_BRAND,
   });

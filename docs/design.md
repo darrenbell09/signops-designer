@@ -16,6 +16,29 @@ SignOps Designer is an embeddable signature editor and a static admin-console pr
 - No competitor assets, names, or template artwork.
 - No React runtime. The editor is TypeScript compiled to one script.
 
+## Template inspiration
+
+Starter layouts were designed after a pattern sweep of public signature galleries and editors. The sweep looked at layout, type, colour, banners, icons, and editor chrome. No competitor design, logo, or asset was copied.
+
+Sources:
+
+- [Exclaimer templates](https://www.exclaimer.com/email-signature-templates/) and [drag-and-drop designer](https://exclaimer.com/product/drag-and-drop-designer/)
+- [CodeTwo template library](https://www.codetwo.com/userguide/email-signatures-for-office-365/templates.htm) and [library notes](https://www.codetwo.com/blog/template-library-revamped/)
+- [WiseStamp templates](https://www.wisestamp.com/email-signature-templates/) and [template browser](https://www.wisestamp.com/templates/)
+- [Newoldstamp templates](https://newoldstamp.com/email-signature-templates/) and [generator](https://newoldstamp.com/email-signature-generator/)
+- [Letsignit professional signatures](https://letsignit.com/blog/professional-email-signature) and [banner library](https://letsignit.com/campagnes-signatures-mail/repertoire-bannieres)
+- [Rocketseed gallery](https://www.rocketseed.com/signature-gallery/)
+- [Terminus / Sigstr examples](https://terminus.com/best-email-signatures/)
+- [MySignature templates](https://mysignature.io/email-signature-templates)
+- [Signature Hound](https://signaturehound.com/) and [professional generator](https://signaturehound.com/professional-signature-generator/)
+- [HubSpot signature generator](https://www.hubspot.com/email-signature-generator)
+- [Dribbble search: email signature](https://dribbble.com/search/email-signature)
+- [Behance search: email signature](https://www.behance.net/search/projects?search=email%20signature)
+
+What the stronger examples share: a two-column identity split with a thin rule; a bold name and a quieter title; one accent colour; circular or softly cropped photos; one icon family; a campaign strip of about 60–100px with a single action; and a gallery that filters by feature or industry. Editors that feel current keep a live preview beside a block or step panel, and they show templates as full signatures rather than tiny diagrams.
+
+SignOps uses those patterns in original form: fictional companies and original marks, a 560px email window, hairline accent columns, circular headshots, contact glyphs without repeated letter labels, industry layouts for legal, clinic, realty, and field teams, gallery filters for Photo, Brand, Campaign, Industry, and Compact, Fit zoom, and collapsible block and style panels.
+
 ## Document model
 
 Schema version `2`. A signature document holds:
@@ -42,7 +65,7 @@ Parse is the only entry for external JSON. Internal operations assume a valid do
 4. Sanitize with an allowlist of tags, attributes, and URL schemes.
 5. Emit a plain-text alternative from the same resolved tree.
 
-The outer signature table is 320px wide. Column widths are converted to pixels after row gap is subtracted. Outlook desktop receives tables only: no flex or grid in the sent HTML.
+The outer signature table defaults to 560px wide and can be set from 320 to 640. Column widths are converted to pixels after row gap is subtracted. Outlook desktop receives tables only: no flex or grid in the sent HTML.
 
 Images must be `https:`, a same-origin relative path such as `./assets/logo.svg`, a short `data:image` upload, or empty. `javascript:`, parent paths, and event attributes never survive sanitize.
 
@@ -52,7 +75,9 @@ Hide-on-reply is applied when the reply variant is rendered. Hide-on-mobile is a
 
 `mountDesigner(root, options)` returns `{ load, save, renderHtml, destroy }`.
 
-- The canvas is a row and column grid. Palette tiles drag into a column, between rows, or beside a block to create a column.
+- The canvas is a row and column grid that feels freeform. Palette tiles and existing blocks can be dropped anywhere on a block: the left or right edge creates a column, the top or bottom stacks, and the gap between rows inserts a new row. Snap guides show that intent while dragging.
+- Side panels collapse so the canvas can use the laptop width. Zoom offers Fit, 100%, 125%, and 150%. Fit scales the signature to fill the available canvas. Signature width is configurable at 500, 560, or 600px. Focus mode hides the side panels and preview toolbar. Mail chrome stays tucked away until requested.
+- Shift-click or Ctrl/⌘-click multi-selects blocks. Delete, Backspace, and Ctrl/⌘D apply to the selection.
 - Column dividers resize by drag or arrow keys. Width presets are `1`, `1:1`, `1:2`, `2:1`, `1:1:1`, and `1:1:1:1`.
 - Rows can be reordered by drag, duplicated, and deleted. Alt+arrow keys move a selected block or row. Column left and right buttons are the keyboard stand-in for a beside drop.
 - Drop zones and insertion lines appear while a drag is in progress.

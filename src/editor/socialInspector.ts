@@ -9,6 +9,7 @@ import {
   removeSocialItem,
 } from "../model/social.ts";
 import type { BrandColor, BrandKit, SocialBlock, SocialItem } from "../model/types.ts";
+import { FIELD_TOKENS } from "../model/tokens.ts";
 import { brandSocialIconSrc } from "../render/social.ts";
 import { el } from "./dom.ts";
 
@@ -69,7 +70,7 @@ function itemRow(item: SocialItem, items: SocialItem[], patch: Patch): HTMLEleme
   if (item.link.kind === "token") {
     const select = el("select", { "aria-label": `${networkInfo(item.network).label} profile field` });
     for (const token of URL_TOKENS) {
-      const option = el("option", { value: token }, `{{${token}}}`);
+      const option = el("option", { value: token }, FIELD_TOKENS.find((item) => item.key === token)?.label ?? token);
       if (token === item.link.token) option.selected = true;
       select.append(option);
     }

@@ -241,6 +241,14 @@ export function duplicateBlock(rows: LayoutRow[], id: string): LayoutRow[] {
   return insertBlock(rows, reidentifyBlock(source), { kind: "stack", columnId: column.id, index: at.blockIndex + 1 });
 }
 
+export function duplicateBlocks(rows: LayoutRow[], ids: string[]): LayoutRow[] {
+  return ids.reduce((next, id) => duplicateBlock(next, id), rows);
+}
+
+export function removeBlocks(rows: LayoutRow[], ids: string[]): LayoutRow[] {
+  return ids.reduce((next, id) => removeBlock(next, id), rows);
+}
+
 export function moveBlockBy(rows: LayoutRow[], id: string, delta: number): LayoutRow[] {
   const at = locateBlock(rows, id);
   if (!at) return rows;

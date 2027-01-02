@@ -1,4 +1,4 @@
-import { defaultDarkModeColors, resolveDarkModeColors } from "../model/darkMode.ts";
+import { contrastRatio, defaultDarkModeColors, ensureDarkContrast, resolveDarkModeColors } from "../model/darkMode.ts";
 import { mergeText } from "../model/tokens.ts";
 import { isHttpsUrl, networkInfo } from "../model/social.ts";
 import type {
@@ -43,12 +43,11 @@ function lightFill(brand: BrandKit, key: BrandColor): string {
 
 function colorOf(brand: BrandKit, key: BrandColor, appearance: RenderAppearance, darkColors: DarkModeColors, badge: boolean): string {
   if (appearance === "dark" && badge) {
-    // White badge glyphs disappear on the light auto icon tint. Use a custom icon
-    // color only when it is dark enough; otherwise keep the light-mode fill.
+    // White glyphs need a fill that stays distinct from the dark surface and from white.
     const icon = safeHex(darkColors.icon, "");
-    if (icon && luma(icon) <= 140) return icon;
-    const fill = lightFill(brand, key);
-    return luma(fill) <= 160 ? fill : "#344054";
+    const fill = icon && luma(icon) <= 140 ? icon : lightFill(brand, key);
+    const raised = contrastRatio(fill, "#1C2426") >= 3 ? fill : ensureDarkContrast(fill, "#1C2426", 3);
+    return contrastRatio("#FFFFFF", raised) >= 4.5 ? raised : "#344054";
   }
   if (appearance === "dark") {
     switch (key) {

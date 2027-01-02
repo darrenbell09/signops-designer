@@ -1,9 +1,9 @@
-/** Canvas zoom levels for the designer shell. Default matches the approved prototype (125%). */
+/** Canvas zoom levels for the designer shell. Fit uses the available canvas on first visit. */
 
 export const ZOOM_LEVELS = [100, 125, 150] as const;
 export type ZoomLevel = (typeof ZOOM_LEVELS)[number] | "fit";
 
-export const DEFAULT_ZOOM: ZoomLevel = 125;
+export const DEFAULT_ZOOM: ZoomLevel = "fit";
 export const ZOOM_STORAGE_KEY = "sod-zoom";
 
 export function zoomClass(zoom: ZoomLevel): string {
@@ -17,6 +17,7 @@ export function isZoomLevel(value: unknown): value is ZoomLevel {
 export function parseStoredZoom(raw: string | null): ZoomLevel {
   if (raw === "fit") return "fit";
   const numeric = Number(raw);
+  if (raw === null || raw === "") return DEFAULT_ZOOM;
   return isZoomLevel(numeric) ? numeric : DEFAULT_ZOOM;
 }
 

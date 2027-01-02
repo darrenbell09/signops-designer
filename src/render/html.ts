@@ -1,4 +1,5 @@
-import { defaultDarkModeColors, resolveDarkModeColors } from "../model/darkMode.ts";
+import { DEFAULT_SIGNATURE_WIDTH, MAX_SIGNATURE_WIDTH, MIN_SIGNATURE_WIDTH } from "../model/types.ts";
+import { defaultDarkModeColors, ensureDarkContrast, resolveDarkModeColors } from "../model/darkMode.ts";
 import { isBrandColor, isHexColor } from "../model/style.ts";
 import { mergeText } from "../model/tokens.ts";
 import type {
@@ -20,9 +21,9 @@ import { renderSocialBlock } from "./social.ts";
 const DARK_SURFACE = "#1C2426";
 const LIGHT_SURFACE = "#FFFFFF";
 const LOGO_PLATE = "#F4F6F6";
-const TABLE_WIDTH = 320;
-
 type Paint = {
+  width: number;
+  contentWidth: number;
   person: Person;
   brand: BrandKit;
   appearance: RenderAppearance;
@@ -45,18 +46,18 @@ function safeFontStack(value: string): string {
 }
 
 function colorOf(paint: Paint, key: StyleColor): string {
-  if (isHexColor(key)) return key;
+  if (isHexColor(key)) return paint.appearance === "dark" ? ensureDarkContrast(key) : key;
   const token: BrandColor = isBrandColor(key) ? key : "ink";
   if (paint.appearance === "dark") {
     switch (token) {
       case "primary":
-        return paint.darkColors.link;
+        return ensureDarkContrast(paint.darkColors.link);
       case "accent":
-        return safeHex(paint.brand.accent, "#C45C26");
+        return ensureDarkContrast(safeHex(paint.brand.accent, "#C45C26"));
       case "muted":
-        return paint.darkColors.muted;
+        return ensureDarkContrast(paint.darkColors.muted);
       case "ink":
-        return paint.darkColors.text;
+        return ensureDarkContrast(paint.darkColors.text);
       default: {
         const exhaustive: never = token;
         return exhaustive;
@@ -143,6 +144,12 @@ function fieldLabel(field: string, style: "none" | "short" | "full"): string {
   return label ? `${label} ` : "";
 }
 
+function imageMargin(align: Block["style"]["align"]): string {
+  if (align === "center") return "margin:0 auto;";
+  if (align === "right") return "margin:0 0 0 auto;";
+  return "";
+}
+
 function renderBlock(block: Block, paint: Paint): string {
   if (hidden(block.visibility, paint)) return "";
   const style = cellStyle(block, paint);
@@ -156,14 +163,14 @@ function renderBlock(block: Block, paint: Paint): string {
       }
       const alt = escapeHtml(block.alt || paint.brand.company);
       const radius = block.radius ? `border-radius:${block.radius}px;` : "";
-      const image = `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.width}" style="display:block;border:0;width:${block.width}px;height:auto;${radius}" />`;
+      const image = `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.width}" style="display:block;border:0;width:${block.width}px;height:auto;${radius}${imageMargin(block.style.align)}" />`;
       // Dark mode: plate only the logo image when the brand mark is dark-on-transparent.
       // Never stretch a light plate across the whole logo row — the row stays dark.
       const plated =
         paint.appearance === "dark" && paint.brand.logoDarkOnTransparent
           ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;display:inline-table"><tr><td style="background:${LOGO_PLATE};padding:4px;line-height:0;width:${block.width}px">${image}</td></tr></table>`
           : image;
-      return wrapLink(block.href || block.style.link, plated, paint);
+      return alignWrap(wrapLink(block.href || block.style.link, plated, paint), block.style.align);
     }
     case "photo": {
       const src = imageSrc(block.source, block.src, paint, "photo");
@@ -172,8 +179,8 @@ function renderBlock(block: Block, paint: Paint): string {
       }
       const alt = escapeHtml(block.alt || paint.person.display_name);
       const radius = `border-radius:${block.radius}px;`;
-      const body = `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.size}" height="${block.size}" style="display:block;border:0;width:${block.size}px;height:${block.size}px;${radius}" />`;
-      return wrapLink(block.href || block.style.link, body, paint);
+      const body = `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.size}" height="${block.size}" style="display:block;border:0;width:${block.size}px;height:${block.size}px;${radius}${imageMargin(block.style.align)}" />`;
+      return alignWrap(wrapLink(block.href || block.style.link, body, paint), block.style.align);
     }
     case "text": {
       const text = mergeText(block.content, paint.person, paint.brand).trim();
@@ -182,38 +189,51 @@ function renderBlock(block: Block, paint: Paint): string {
       return wrapLink(block.style.link, body, paint);
     }
     case "contact": {
-      const parts = block.fields
+      const items = block.fields
         .map((field) => {
           const value = personValue(paint.person, field, paint.brand).trim();
-          if (!value) return "";
-          const prefix = `${block.icons ? "• " : ""}${fieldLabel(field, block.labelStyle)}`;
-          const label = `${escapeHtml(prefix)}${escapeHtml(value)}`;
+          if (!value) return null;
+          const prefix = block.icons ? "" : fieldLabel(field, block.labelStyle);
+          const shown = field === "website_url" ? value.replace(/^https:\/\//, "") : value;
+          const label = `${escapeHtml(prefix)}${escapeHtml(shown)}`;
+          let body: string;
           if (field === "email") {
             const url = safeUrl(`mailto:${value}`);
-            return url ? `<a href="${escapeHtml(url)}" style="${style};text-decoration:none">${label}</a>` : `<span style="${style}">${label}</span>`;
-          }
-          if (field === "website_url") {
+            body = url
+              ? `<a href="${escapeHtml(url)}" style="${style};text-decoration:none">${label}</a>`
+              : `<span style="${style}">${label}</span>`;
+          } else if (field === "website_url") {
             const url = safeUrl(value);
-            const shown = `${escapeHtml(prefix)}${escapeHtml(value.replace(/^https:\/\//, ""))}`;
-            return url ? `<a href="${escapeHtml(url)}" style="${style};text-decoration:none" target="_blank" rel="noopener noreferrer">${shown}</a>` : `<span style="${style}">${shown}</span>`;
+            body = url
+              ? `<a href="${escapeHtml(url)}" style="${style};text-decoration:none" target="_blank" rel="noopener noreferrer">${label}</a>`
+              : `<span style="${style}">${label}</span>`;
+          } else {
+            body = `<span style="${style}">${label}</span>`;
           }
-          return `<span style="${style}">${label}</span>`;
+          return { field, body };
         })
-        .filter(Boolean);
-      if (!parts.length) return "";
-      const separator = block.separator.replaceAll(" ", "\u00a0") || "\u00a0·\u00a0";
-      return parts.join(block.layout === "stack" ? "<br />" : escapeHtml(separator));
+        .filter((item): item is { field: string; body: string } => item !== null);
+      if (!items.length) return "";
+      if (!block.icons) {
+        const separator = block.separator.replaceAll(" ", "\u00a0") || "\u00a0·\u00a0";
+        return items.map((item) => item.body).join(block.layout === "stack" ? "<br />" : escapeHtml(separator));
+      }
+      return alignWrap(renderContactIcons(items, block.layout, paint.appearance), block.style.align);
     }
-    case "social":
-      return renderSocialBlock(block, paint.person, paint.brand, paint.appearance, paint.darkColors);
+    case "social": {
+      const icons = renderSocialBlock(block, paint.person, paint.brand, paint.appearance, paint.darkColors);
+      if (!icons) return icons;
+      const align = block.style.align;
+      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;width:100%"><tr><td align="${align}" valign="middle" style="text-align:${align}">${icons}</td></tr></table>`;
+    }
     case "banner": {
       const label = escapeHtml(mergeText(block.label, paint.person, paint.brand) || "Learn more");
       const img = safeImageSrc(block.imageUrl || (block.mode === "image" ? paint.brand.bannerUrl : ""));
       const inner =
         block.mode === "image" && img
-          ? `<img src="${escapeHtml(img)}" alt="${label}" width="${TABLE_WIDTH}" style="display:block;border:0;width:${TABLE_WIDTH}px;height:auto" />`
-          : `<span style="display:inline-block;background:${colorOf({ ...paint, appearance: "light" }, block.background)};color:#F2F4F7;padding:${block.padY}px ${block.padX}px;font-family:${fontOf(paint.brand, block.style.font)};font-size:${block.style.fontSize}px;font-weight:700">${label}</span>`;
-      return wrapLink(block.href, inner, paint);
+          ? `<img src="${escapeHtml(img)}" alt="${label}" width="${paint.contentWidth}" style="display:block;border:0;width:${paint.contentWidth}px;height:auto;object-fit:cover;object-position:center 32%" />`
+          : `<span style="display:inline-block;background:${colorOf({ ...paint, appearance: "light" }, block.background)};color:${colorOf({ ...paint, appearance: "light" }, block.color)};padding:${block.padY}px ${block.padX}px;font-family:${fontOf(paint.brand, block.style.font)};font-size:${block.style.fontSize}px;font-weight:700">${label}</span>`;
+      return alignWrap(wrapLink(block.href, inner, paint), block.style.align);
     }
     case "legal": {
       const text = mergeText(block.content || paint.brand.disclaimer, paint.person, paint.brand).trim();
@@ -221,9 +241,12 @@ function renderBlock(block: Block, paint: Paint): string {
       return `<span style="${style}">${escapeHtml(text)}</span>`;
     }
     case "divider": {
-      const width = Math.round((TABLE_WIDTH * block.widthPercent) / 100);
+      const width = Math.max(8, Math.round((paint.contentWidth * block.widthPercent) / 100));
       const color = colorOf(paint, block.style.color);
-      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="border-collapse:collapse;width:${width}px"><tr><td style="border-top:${block.thickness}px ${block.lineStyle} ${color};font-size:1px;line-height:1px;height:${block.thickness}px;width:${width}px">\u00a0</td></tr></table>`;
+      return alignWrap(
+        `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="border-collapse:collapse;width:${width}px"><tr><td style="border-top:${block.thickness}px ${block.lineStyle} ${color};font-size:1px;line-height:1px;height:${block.thickness}px;width:${width}px">\u00a0</td></tr></table>`,
+        block.style.align,
+      );
     }
     case "spacer":
       return `<span style="font-size:0;line-height:${block.height}px">\u00a0</span>`;
@@ -232,6 +255,38 @@ function renderBlock(block: Block, paint: Paint): string {
       return exhaustive;
     }
   }
+}
+
+function contactGlyph(field: string): string {
+  if (field === "website_url") return "website";
+  if (field === "mobile") return "mobile";
+  if (field === "phone") return "phone";
+  return "email";
+}
+
+function renderContactIcons(
+  items: { field: string; body: string }[],
+  layout: "inline" | "stack",
+  appearance: RenderAppearance,
+): string {
+  const folder = appearance === "dark" ? "./assets/contact/dark" : "./assets/contact";
+  const iconCell = (field: string) => {
+    const src = `${folder}/${contactGlyph(field)}.png`;
+    return `<td width="22" valign="middle" style="width:22px;padding:2px 8px 2px 0;line-height:0"><img src="${src}" alt="" width="16" height="16" style="display:block;border:0;width:16px;height:16px" /></td>`;
+  };
+  if (layout === "inline") {
+    const cells = items
+      .map((item, index) => {
+        const gap = index === 0 ? "" : `<td width="12" style="width:12px;font-size:0;line-height:0">&nbsp;</td>`;
+        return `${gap}${iconCell(item.field)}<td valign="middle" style="padding:2px 0">${item.body}</td>`;
+      })
+      .join("");
+    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>${cells}</tr></table>`;
+  }
+  const rows = items
+    .map((item) => `<tr>${iconCell(item.field)}<td valign="middle" style="padding:2px 0">${item.body}</td></tr>`)
+    .join("");
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">${rows}</table>`;
 }
 
 function paintBackground(background: string, paint: Paint): string {
@@ -255,32 +310,86 @@ function boxCss(background: string, borderWidth: number, borderColor: string, pa
   return parts.join(";");
 }
 
+function alignWrap(html: string, align: Block["style"]["align"]): string {
+  if (!html || align === "left") return html;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;width:100%"><tr><td align="${align}" style="text-align:${align}">${html}</td></tr></table>`;
+}
+
+function isRuleColumn(column: LayoutColumn): boolean {
+  return column.width <= 4 && isHexColor(column.background);
+}
+
 function columnHasContent(column: LayoutColumn, paint: Paint): boolean {
+  if (isRuleColumn(column)) return true;
   return column.blocks.some((block) => Boolean(renderBlock(block, paint)));
 }
 
 function renderColumn(column: LayoutColumn, paint: Paint, widthPx: number): string {
-  const blocks = column.blocks.map((block) => renderBlock(block, paint)).filter(Boolean);
+  if (isRuleColumn(column)) {
+    const fill = paintBackground(column.background, paint) || column.background;
+    return `<td width="${widthPx}" valign="${column.valign}" style="width:${widthPx}px;background:${fill};font-size:0;line-height:0;padding:0">\u00a0</td>`;
+  }
+  const border = column.borderWidth > 0 && column.borderColor ? column.borderWidth * 2 : 0;
+  const innerWidth = Math.max(8, widthPx - column.spacing.padding * 2 - border);
+  const columnPaint = { ...paint, contentWidth: innerWidth };
+  const blocks = column.blocks.map((block) => renderBlock(block, columnPaint)).filter(Boolean);
   if (!blocks.length) return "";
+  const align = column.blocks.find((block) => block.style.align !== "left")?.style.align ?? "left";
   const inner = blocks
-    .map((html, index) => `<tr><td style="padding-top:${index === 0 ? 0 : 2}px">${html}</td></tr>`)
+    .map((html, index) => `<tr><td align="${align}" style="padding-top:${index === 0 ? 0 : 2}px;text-align:${align}">${html}</td></tr>`)
     .join("");
   const table = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${widthPx}" style="border-collapse:collapse;width:${widthPx}px">${inner}</table>`;
   return `<td width="${widthPx}" valign="${column.valign}" style="width:${widthPx}px;${boxCss(column.background, column.borderWidth, column.borderColor, column.spacing.padding, column.spacing.margin, paint)}">${table}</td>`;
 }
 
-function renderRow(row: LayoutRow, paint: Paint): string {
+export function columnPixelWidths(row: LayoutRow, signatureWidth: number): number[] {
+  const columns = row.columns;
+  const gapTotal = row.gap * Math.max(0, columns.length - 1);
+  const ruleWidth = 2;
+  const ruleCount = columns.filter((column) => isRuleColumn(column)).length;
+  const rowBorder = row.borderWidth > 0 && row.borderColor ? row.borderWidth * 2 : 0;
+  const rowWidth = Math.max(40, signatureWidth - row.spacing.padding * 2 - rowBorder);
+  const usable = Math.max(0, rowWidth - gapTotal - ruleCount * ruleWidth);
+  const flexWeight = columns.reduce((sum, column) => sum + (isRuleColumn(column) ? 0 : column.width), 0) || 100;
+  const widths = columns.map((column) => (isRuleColumn(column) ? ruleWidth : Math.max(4, Math.round((usable * column.width) / flexWeight))));
+  const drift = usable - widths.reduce((sum, width, index) => sum + (isRuleColumn(columns[index]!) ? 0 : width), 0);
+  const lastFlex = [...columns.keys()].reverse().find((index) => !isRuleColumn(columns[index]!));
+  if (lastFlex !== undefined) widths[lastFlex] = Math.max(4, (widths[lastFlex] ?? 4) + drift);
+  return widths;
+}
+
+function renderRow(row: LayoutRow, paint: Paint, rowIndex = 0): string {
   if (hidden(row.visibility, paint)) return "";
   // Drop image (and other) columns that render nothing so sent/preview HTML has no empty <td>.
   const columns = row.columns.filter((column) => columnHasContent(column, paint));
   if (!columns.length) return "";
+  const rowGap = rowIndex > 0 ? "padding-top:10px;" : "";
+  if (paint.mobile) {
+    const stacked = columns
+      .filter((column) => !isRuleColumn(column))
+      .map((column, index) => {
+        const cell = renderColumn(column, paint, paint.width);
+        if (!cell) return "";
+        const inner = cell.replace(/^<td\b[^>]*>/, "").replace(/<\/td>$/, "");
+        const gap = index === 0 ? "" : "padding-top:8px;";
+        return `<tr><td style="${gap}">${inner}</td></tr>`;
+      })
+      .join("");
+    if (!stacked) return "";
+    return `<tr><td valign="${row.valign}" style="${rowGap}${boxCss(row.background, row.borderWidth, row.borderColor, row.spacing.padding, row.spacing.margin, paint)}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${paint.width}" style="border-collapse:collapse;width:${paint.width}px">${stacked}</table></td></tr>`;
+  }
   const gapTotal = row.gap * Math.max(0, columns.length - 1);
-  const usable = TABLE_WIDTH - gapTotal;
-  const totalWeight = columns.reduce((sum, column) => sum + column.width, 0) || 100;
+  const ruleWidth = 2;
+  const ruleCount = columns.filter((column) => isRuleColumn(column)).length;
+  const rowBorder = row.borderWidth > 0 && row.borderColor ? row.borderWidth * 2 : 0;
+  const rowWidth = Math.max(40, paint.width - row.spacing.padding * 2 - rowBorder);
+  const usable = Math.max(0, rowWidth - gapTotal - ruleCount * ruleWidth);
+  const flexWeight = columns.reduce((sum, column) => sum + (isRuleColumn(column) ? 0 : column.width), 0) || 100;
   const cells: string[] = [];
-  const widths = columns.map((column) => Math.max(24, Math.round((usable * column.width) / totalWeight)));
-  const drift = usable - widths.reduce((sum, width) => sum + width, 0);
-  if (widths.length) widths[widths.length - 1] = Math.max(24, (widths[widths.length - 1] ?? 24) + drift);
+  const widths = columns.map((column) => (isRuleColumn(column) ? ruleWidth : Math.max(4, Math.round((usable * column.width) / flexWeight))));
+  const drift = usable - widths.reduce((sum, width, index) => sum + (isRuleColumn(columns[index]!) ? 0 : width), 0);
+  const lastFlex = [...columns.keys()].reverse().find((index) => !isRuleColumn(columns[index]!));
+  if (lastFlex !== undefined) widths[lastFlex] = Math.max(4, (widths[lastFlex] ?? 4) + drift);
   columns.forEach((column, index) => {
     const widthPx = widths[index] ?? 24;
     const cell = renderColumn(column, paint, widthPx);
@@ -291,11 +400,19 @@ function renderRow(row: LayoutRow, paint: Paint): string {
     cells.push(cell);
   });
   if (!cells.length) return "";
-  return `<tr><td valign="${row.valign}" style="${boxCss(row.background, row.borderWidth, row.borderColor, row.spacing.padding, row.spacing.margin, paint)}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${TABLE_WIDTH}" style="border-collapse:collapse;width:${TABLE_WIDTH}px"><tr>${cells.join("")}</tr></table></td></tr>`;
+  return `<tr><td valign="${row.valign}" style="${rowGap}${boxCss(row.background, row.borderWidth, row.borderColor, row.spacing.padding, row.spacing.margin, paint)}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${rowWidth}" style="border-collapse:collapse;width:${rowWidth}px"><tr>${cells.join("")}</tr></table></td></tr>`;
+}
+
+function signatureWidth(value: number | undefined, minimum = MIN_SIGNATURE_WIDTH): number {
+  if (!Number.isFinite(value)) return DEFAULT_SIGNATURE_WIDTH;
+  return Math.min(MAX_SIGNATURE_WIDTH, Math.max(minimum, Math.round(value as number)));
 }
 
 export function renderRows(rows: LayoutRow[], options: RenderOptions): string {
+  const width = signatureWidth(options.width, options.columnPreview ? 40 : MIN_SIGNATURE_WIDTH);
   const paint: Paint = {
+    width,
+    contentWidth: width,
     person: options.person,
     brand: options.brand,
     appearance: options.appearance === "dark" ? "dark" : "light",
@@ -305,15 +422,15 @@ export function renderRows(rows: LayoutRow[], options: RenderOptions): string {
     galleryPlaceholders: options.galleryPlaceholders === true,
   };
   const surface = paint.appearance === "dark" ? DARK_SURFACE : LIGHT_SURFACE;
-  const body = rows.map((row) => renderRow(row, paint)).join("");
+  const body = rows.map((row, index) => renderRow(row, paint, index)).join("");
   return sanitizeHtml(
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${TABLE_WIDTH}" style="border-collapse:collapse;width:${TABLE_WIDTH}px;background:${surface}">${body}</table>`,
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="border-collapse:collapse;width:${width}px;background:${surface}">${body}</table>`,
   );
 }
 
 export function renderHtml(doc: SignatureDocument, options: RenderOptions): string {
   const rows = options.variant === "reply" ? doc.reply : doc.newMessage;
-  return renderRows(rows, { ...options, darkMode: options.darkMode ?? doc.darkMode });
+  return renderRows(rows, { ...options, darkMode: options.darkMode ?? doc.darkMode, width: options.width ?? doc.width });
 }
 
 export function renderBlocks(rows: LayoutRow[], person: Person, brand: BrandKit, appearance: RenderAppearance = "light"): string {

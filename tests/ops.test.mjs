@@ -7,5 +7,5 @@ test("classic starter keeps a two-column identity row", () => {
   const split = rows.find((row) => row.columns.length === 2);
   assert.ok(split);
   assert.equal(split.columns[0]?.blocks[0]?.type, "photo");
-  assert.equal(split.columns[1]?.blocks.map((block) => block.type).join(","), "text,text,contact");
+  assert.equal(split.columns[1]?.blocks.map((block) => block.type).join(","), "text,text,divider,contact");
 });
