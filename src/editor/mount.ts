@@ -35,7 +35,7 @@ import {
 } from "../model/ops.ts";
 import { cloneDocument, parseDocument, serializeDocument } from "../model/parse.ts";
 import { LAYOUT_PRESETS } from "../model/presets.ts";
-import { STARTERS, blankDocument, starterPreview, type StarterCategory } from "../model/starters.ts";
+import { STARTERS, starterById, starterPreview, type StarterCategory } from "../model/starters.ts";
 import { fillTokenEditor } from "./tokenChips.ts";
 import { FIELD_TOKENS, SAMPLE_BRAND, SAMPLE_PERSON } from "../model/tokens.ts";
 import { DEFAULT_SIGNATURE_WIDTH, MAX_SIGNATURE_WIDTH, MIN_SIGNATURE_WIDTH } from "../model/types.ts";
@@ -45,7 +45,8 @@ import { renderCanvas } from "./canvas.ts";
 import { bindPointerDrag } from "./pointerDrag.ts";
 import { el, isTypingTarget } from "./dom.ts";
 import { commitEdit, createEditSession, draftEdit } from "./editing.ts";
-import { expandZoomScroll, fitFrame, fitStage } from "./fitPreview.ts";
+import { expandZoomScroll, fitFrame, fitStage, sizeArtboard } from "./fitPreview.ts";
+import { zoomScale } from "./zoom.ts";
 import { icon } from "./icons.ts";
 import { renderDeliverabilityPanel } from "./deliverabilityPanel.ts";
 import { renderInspector } from "./inspector.ts";
@@ -96,8 +97,8 @@ const PALETTE: { type: BlockType; label: string }[] = [
 
 function fitEditorPreviews(root: HTMLElement, zoom: ZoomLevel, mobile: boolean): void {
   for (const frame of Array.from(root.querySelectorAll<HTMLElement>(".sod-thumb"))) fitFrame(frame);
-  // Fixed zoom levels use CSS classes (no inline transforms). Fit mode may scale the drop target.
-  if (zoom === "fit" && !mobile) {
+  // Fit keeps the email width. The white card grows to the canvas height.
+  if (!mobile) {
     const drop = root.querySelector<HTMLElement>(".sod-drop");
     const body = drop?.parentElement;
     if (drop) {
@@ -105,16 +106,27 @@ function fitEditorPreviews(root: HTMLElement, zoom: ZoomLevel, mobile: boolean):
       drop.style.width = "";
     }
     if (body) body.style.height = "";
-    fitStage(root);
+    const layout = () => {
+      if (zoom === "fit") fitStage(root);
+      else sizeArtboard(root, zoomScale(zoom));
+      expandZoomScroll(root, zoom, mobile);
+    };
+    layout();
+    requestAnimationFrame(layout);
+    for (const image of Array.from(root.querySelectorAll("img"))) {
+      if (!image.complete) image.addEventListener("load", layout, { once: true });
+    }
+    return;
   }
   expandZoomScroll(root, zoom, mobile);
 }
 
 export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}): DesignerHandle {
   const samplePerson = options.person === undefined;
-  let person = options.person ?? SAMPLE_PERSON;
-  let brand = { ...(options.brand ?? SAMPLE_BRAND) };
-  let history: HistoryState = createHistory(options.document ? parseDocument(options.document) : blankDocument());
+  const openingPreview = options.document ? null : starterPreview("classic");
+  let person = options.person ?? openingPreview?.person ?? SAMPLE_PERSON;
+  let brand = { ...(options.brand ?? openingPreview?.brand ?? SAMPLE_BRAND) };
+  let history: HistoryState = createHistory(options.document ? parseDocument(options.document) : starterById("classic"));
   let versions: VersionRecord[] = options.document
     ? sampleVersionHistory(history.present)
     : [snapshotVersion(history.present, "Opened", { status: "current", author: "Nia Voss" })];
@@ -126,7 +138,8 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   let selectedRowId: string | null = null;
   let selectedColumnId: string | null = null;
   let leftOpen = true;
-  let rightOpen = true;
+  let rightOpen = false;
+  let inspectorKey = "";
   let variant: RenderVariant = "newMessage";
   let client: ClientPreview = "outlook-desktop";
   let theme: ThemePreview = "light";
@@ -179,7 +192,16 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     if (inline && document.activeElement !== inline) fillTokenEditor(inline, content);
   };
 
+  function selectionKey(): string {
+    return `${selectedId ?? ""}|${selectedRowId ?? ""}|${selectedColumnId ?? ""}`;
+  }
+
   function render(): void {
+    const nextKey = selectionKey();
+    if (nextKey !== inspectorKey) {
+      inspectorKey = nextKey;
+      if (!focusMode) rightOpen = Boolean(selectedId || selectedRowId || selectedColumnId);
+    }
     wrap.replaceChildren();
     wrap.classList.toggle("sod-focus", focusMode);
     wrap.append(topBar(), previewBar());
@@ -254,7 +276,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         rightOpen = false;
       } else {
         leftOpen = true;
-        rightOpen = true;
+        rightOpen = Boolean(selectedId || selectedRowId || selectedColumnId);
       }
       render();
     });
@@ -304,7 +326,10 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       btn.setAttribute("aria-pressed", variant === id ? "true" : "false");
       btn.addEventListener("click", () => {
         variant = id;
-        selectedId = firstBlockId(activeTree(history.present, id));
+        selectedId = null;
+        selectedIds = [];
+        selectedRowId = null;
+        selectedColumnId = null;
         render();
       });
       variantTrack.append(btn);
@@ -321,6 +346,22 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       });
       clientTrack.append(btn);
     }
+    const widthTrack = el("div", { class: "sod-tabs sod-tab-track sod-width-seg", role: "radiogroup", "aria-label": "Signature width" });
+    const currentWidth = history.present.width ?? DEFAULT_SIGNATURE_WIDTH;
+    for (const value of [500, 560, 600]) {
+      const btn = el("button", { class: "sod-tab", type: "button" }, String(value));
+      btn.setAttribute("aria-pressed", currentWidth === value ? "true" : "false");
+      btn.setAttribute("aria-label", `${value}px`);
+      btn.addEventListener("click", () => {
+        const width = Math.min(MAX_SIGNATURE_WIDTH, Math.max(MIN_SIGNATURE_WIDTH, value));
+        commit({ ...history.present, width });
+      });
+      widthTrack.append(btn);
+    }
+    const viewMenu = el("details", { class: "sod-view-menu" });
+    const viewSummary = el("summary", { class: "sod-btn" }, "View");
+    viewSummary.setAttribute("aria-label", "View options");
+    const viewPanel = el("div", { class: "sod-view-panel", role: "menu" });
     const themeTrack = el("div", { class: "sod-tabs sod-tab-track", role: "radiogroup", "aria-label": "Preview theme" });
     for (const [id, label] of [["light", "Light"], ["dark", "Dark"]] as const) {
       const btn = el("button", { class: "sod-tab", type: "button" }, label);
@@ -331,31 +372,21 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       });
       themeTrack.append(btn);
     }
-    const fieldsBtn = el("button", { class: "sod-tab", type: "button" }, "Show fields");
-    fieldsBtn.setAttribute("aria-pressed", showFields ? "true" : "false");
-    fieldsBtn.addEventListener("click", () => {
-      showFields = !showFields;
-      render();
-    });
-    const widthSelect = el("select", { class: "sod-width-select", "aria-label": "Signature width" });
-    for (const value of [500, 560, 600]) {
-      const option = el("option", { value: String(value) }, `${value}px`);
-      if ((history.present.width ?? DEFAULT_SIGNATURE_WIDTH) === value) option.setAttribute("selected", "selected");
-      widthSelect.append(option);
-    }
-    widthSelect.value = String(history.present.width ?? DEFAULT_SIGNATURE_WIDTH);
-    widthSelect.addEventListener("change", () => {
-      const next = Number(widthSelect.value);
-      const width = Math.min(MAX_SIGNATURE_WIDTH, Math.max(MIN_SIGNATURE_WIDTH, next));
-      commit({ ...history.present, width });
-    });
     const chromeBtn = el("button", { class: "sod-tab", type: "button" }, "Mail chrome");
     chromeBtn.setAttribute("aria-pressed", showMailChrome ? "true" : "false");
     chromeBtn.addEventListener("click", () => {
       showMailChrome = !showMailChrome;
       render();
     });
-    right.append(clientTrack, themeTrack, widthSelect, chromeBtn, fieldsBtn);
+    const fieldsBtn = el("button", { class: "sod-tab", type: "button" }, "Show fields");
+    fieldsBtn.setAttribute("aria-pressed", showFields ? "true" : "false");
+    fieldsBtn.addEventListener("click", () => {
+      showFields = !showFields;
+      render();
+    });
+    viewPanel.append(themeTrack, chromeBtn, fieldsBtn);
+    viewMenu.append(viewSummary, viewPanel);
+    right.append(clientTrack, widthTrack, viewMenu);
     bar.append(left, right);
     return bar;
   }
@@ -382,8 +413,8 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       if (!preset) return;
       const next = cloneDocument(history.present);
       const rows = preset.rows();
-      selectedId = firstBlockId(rows);
-      selectedIds = selectedId ? [selectedId] : [];
+      selectedId = null;
+      selectedIds = [];
       showGallery = false;
       commit(withTree(next, variant, rows));
       return;
@@ -398,8 +429,10 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     history = createHistory({ ...cloneDocument(starter.document), name: starter.name });
     versions = sampleVersionHistory(history.present);
     selectedVersionId = versions[0]?.id ?? null;
-    selectedId = firstBlockId(history.present.newMessage);
-    selectedIds = selectedId ? [selectedId] : [];
+    selectedId = null;
+    selectedIds = [];
+    selectedRowId = null;
+    selectedColumnId = null;
     showGallery = false;
     render();
   }
@@ -1159,8 +1192,10 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   return {
     load(input: unknown) {
       history = createHistory(parseDocument(input));
-      selectedId = firstBlockId(history.present.newMessage);
-      selectedIds = selectedId ? [selectedId] : [];
+      selectedId = null;
+      selectedIds = [];
+      selectedRowId = null;
+      selectedColumnId = null;
       showGallery = false;
       render();
     },

@@ -40,6 +40,8 @@ describe("designer zoom", () => {
     assert.match(canvas, /sod-canvas-scroll/);
     const preview = readFileSync(new URL("../src/editor/fitPreview.ts", import.meta.url), "utf8");
     assert.match(preview, /export function expandZoomScroll/);
+    assert.match(preview, /export function fitScale/);
+    assert.match(preview, /export function sizeArtboard/);
     const mount = readFileSync(new URL("../src/editor/mount.ts", import.meta.url), "utf8");
     assert.match(mount, /expandZoomScroll/);
   });

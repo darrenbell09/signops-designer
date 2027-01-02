@@ -189,7 +189,7 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   const stage = el("div", { class: "sod-stage" });
   const mail = el("div", { class: `sod-mail${state.mobile ? " mobile" : ""}${state.appearance === "dark" ? " dark" : ""}` });
   mail.style.width = `${width + 24}px`;
-  mail.style.maxWidth = "100%";
+  mail.style.maxWidth = state.mobile ? "360px" : "none";
   const body = el("div", { class: "sod-mail-body" });
   if (state.showMailChrome) {
     const bar = el("div", { class: "sod-mail-bar" });
@@ -237,12 +237,29 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
     },
     true,
   );
+  const signatureEmpty = !state.rows.some((row) => row.columns.some((column) => column.blocks.length > 0));
+  if (signatureEmpty) drop.classList.add("sod-drop-empty");
   drop.append(insertion("Insert row at start", { kind: "row", index: 0 }, actions));
   state.rows.forEach((row, rowIndex) => {
-    drop.append(renderRow(row, rowIndex, state, actions, selected));
+    drop.append(renderRow(row, rowIndex, state, actions, selected, signatureEmpty));
     drop.append(insertion("Insert row", { kind: "row", index: rowIndex + 1 }, actions));
   });
   if (!state.rows.length) drop.append(el("p", { class: "sod-empty" }, "Drop a block here to start the signature."));
+  if (!signatureEmpty) {
+    const end = el("div", { class: "sod-sig-end", "aria-hidden": "true" });
+    end.append(el("span", {}, "Signature ends here"));
+    drop.append(end);
+  }
+  const open = el(
+    "div",
+    { class: "sod-artboard-open" },
+    signatureEmpty ? "Drop a block here to start the signature." : "Drop a block here to add a row",
+  );
+  markDrop(open, { kind: "row", index: state.rows.length }, actions);
+  open.addEventListener("click", (event) => {
+    if (event.target === open) actions.selectBlock(null);
+  });
+  drop.append(open);
   body.append(drop);
   mail.append(body);
   if (state.selectedId) {
@@ -275,6 +292,7 @@ function renderRow(
   state: CanvasState,
   actions: CanvasActions,
   selected: Set<string>,
+  signatureEmpty = false,
 ): HTMLElement {
   const hasBg = isHexColor(row.background);
   const wrap = el("div", {
@@ -323,7 +341,7 @@ function renderRow(
       col.append(renderBlock(block, state, actions, selected.has(block.id)));
       col.append(insertion("Drop in column", { kind: "stack", columnId: column.id, index: blockIndex + 1 }, actions));
     });
-    if (!column.blocks.length) {
+    if (!column.blocks.length && !signatureEmpty) {
       const empty = el("div", { class: "sod-col-empty" }, "Drop here");
       markDrop(empty, { kind: "stack", columnId: column.id, index: 0 }, actions);
       col.append(empty);

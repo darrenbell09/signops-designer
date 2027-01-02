@@ -1,5 +1,5 @@
 import { parseDocument } from "../src/model/parse.ts";
-import { STARTERS, blankDocument, starterPreview } from "../src/model/starters.ts";
+import { STARTERS, starterById, starterPreview } from "../src/model/starters.ts";
 import { SAMPLE_BRAND, SAMPLE_PERSON } from "../src/model/tokens.ts";
 import { renderHtml } from "../src/render/html.ts";
 import { fitFrame } from "../src/editor/fitPreview.ts";
@@ -117,7 +117,7 @@ function selected(): DemoSignature | undefined {
 }
 
 function startCreate(): void {
-  const doc = blankDocument("New signature");
+  const doc = { ...starterById("classic"), name: "New signature" };
   const id = `sig-${Date.now().toString(36)}`;
   state.draft = {
     id,
