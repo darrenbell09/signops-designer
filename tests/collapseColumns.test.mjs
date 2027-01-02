@@ -27,13 +27,13 @@ for (const id of ["classic", "rail"]) {
     assert.match(absent, /Nia Voss/);
     // No spacer gap cell left behind when the only other column was the photo.
     if (id === "rail") {
-      assert.doesNotMatch(absent, /width="16"/);
+      assert.doesNotMatch(absent, /width="16" style="width:16px;font-size:0/);
       assert.match(absent, /width="560"/);
     }
 
     assert.match(present, /nia\.png/);
     assert.match(present, /Nia Voss/);
-    if (id === "rail") assert.match(present, /width="16"/);
+    if (id === "rail") assert.match(present, /width="16" style="width:16px;font-size:0/);
   });
 }
 

@@ -1,5 +1,5 @@
 import { parseDocument } from "../src/model/parse.ts";
-import { STARTERS, blankDocument } from "../src/model/starters.ts";
+import { STARTERS, blankDocument, starterPreview } from "../src/model/starters.ts";
 import { SAMPLE_BRAND, SAMPLE_PERSON } from "../src/model/tokens.ts";
 import { renderHtml } from "../src/render/html.ts";
 import { fitFrame } from "../src/editor/fitPreview.ts";
@@ -13,6 +13,8 @@ type DesignerApi = {
     root: HTMLElement,
     options?: {
       document?: unknown;
+      person?: unknown;
+      brand?: unknown;
       onSave?: (json: string) => void;
       onClose?: () => void;
       startInGallery?: boolean;
@@ -739,8 +741,12 @@ function mountEditor(): void {
   try {
     const startInGallery = state.openGallery;
     state.openGallery = false;
+    const starterId = sig.id === "sig-banner" ? "promo" : sig.id === "sig-reply" ? "compact" : sig.id === "sig-brand" ? "classic" : "";
+    const preview = starterId ? starterPreview(starterId) : null;
     state.designer = window.SignOpsDesigner.mountDesigner(host, {
       document: sig.document,
+      person: preview?.person,
+      brand: preview?.brand,
       startInGallery,
       onSave(json) {
         sig.document = parseDocument(JSON.parse(json));

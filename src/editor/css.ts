@@ -126,6 +126,12 @@ export const DESIGNER_CSS = `
 /* Logo hugs the mark. Photo keeps its square size (default 64–72px) so initials never collapse. */
 .sod-block[data-type="logo"].sod-media > .sod-block-body table{width:max-content!important;max-width:100%}
 .sod-block[data-type="logo"].sod-media > .sod-block-body td{width:auto!important}
+.sod-block.sod-media[data-align="center"] > .sod-block-body,
+.sod-block.sod-media[data-align="right"] > .sod-block-body{width:100%;justify-self:stretch}
+.sod-block[data-type="logo"].sod-media[data-align="center"] > .sod-block-body table,
+.sod-block[data-type="logo"].sod-media[data-align="right"] > .sod-block-body table{width:100%!important}
+.sod-block[data-type="logo"].sod-media[data-align="center"] > .sod-block-body td,
+.sod-block[data-type="logo"].sod-media[data-align="right"] > .sod-block-body td{width:100%!important}
 .sod-block[data-type="photo"].sod-media > .sod-block-body table{width:auto!important;min-width:72px}
 .sod-block[data-type="photo"].sod-media > .sod-block-body td{width:inherit!important;min-width:72px;min-height:72px;box-sizing:border-box}
 .sod-add-logo{display:inline-flex;align-items:center;justify-content:center;min-width:88px;min-height:36px;padding:0 10px;border-radius:var(--so-radius-md);color:var(--so-accent);font:600 12px var(--so-font);text-decoration:none;box-shadow:inset 0 0 0 1px var(--so-line-strong);background:#fff}

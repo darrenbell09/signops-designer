@@ -372,6 +372,7 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
     tabindex: "0",
     "data-block": block.id,
     "data-type": block.type,
+    "data-align": block.style.align,
   });
   card.addEventListener("dragstart", (event) => {
     event.dataTransfer?.setData("text/plain", `block:${block.id}`);

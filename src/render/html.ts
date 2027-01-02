@@ -143,6 +143,12 @@ function fieldLabel(field: string, style: "none" | "short" | "full"): string {
   return label ? `${label} ` : "";
 }
 
+function imageMargin(align: Block["style"]["align"]): string {
+  if (align === "center") return "margin:0 auto;";
+  if (align === "right") return "margin:0 0 0 auto;";
+  return "";
+}
+
 function renderBlock(block: Block, paint: Paint): string {
   if (hidden(block.visibility, paint)) return "";
   const style = cellStyle(block, paint);
@@ -156,7 +162,7 @@ function renderBlock(block: Block, paint: Paint): string {
       }
       const alt = escapeHtml(block.alt || paint.brand.company);
       const radius = block.radius ? `border-radius:${block.radius}px;` : "";
-      const image = `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.width}" style="display:block;border:0;width:${block.width}px;height:auto;${radius}" />`;
+      const image = `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.width}" style="display:block;border:0;width:${block.width}px;height:auto;${radius}${imageMargin(block.style.align)}" />`;
       // Dark mode: plate only the logo image when the brand mark is dark-on-transparent.
       // Never stretch a light plate across the whole logo row — the row stays dark.
       const plated =
@@ -172,7 +178,7 @@ function renderBlock(block: Block, paint: Paint): string {
       }
       const alt = escapeHtml(block.alt || paint.person.display_name);
       const radius = `border-radius:${block.radius}px;`;
-      const body = `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.size}" height="${block.size}" style="display:block;border:0;width:${block.size}px;height:${block.size}px;${radius}" />`;
+      const body = `<img src="${escapeHtml(src)}" alt="${alt}" width="${block.size}" height="${block.size}" style="display:block;border:0;width:${block.size}px;height:${block.size}px;${radius}${imageMargin(block.style.align)}" />`;
       return alignWrap(wrapLink(block.href || block.style.link, body, paint), block.style.align);
     }
     case "text": {
@@ -264,7 +270,7 @@ function renderContactIcons(
   const folder = appearance === "dark" ? "./assets/contact/dark" : "./assets/contact";
   const iconCell = (field: string) => {
     const src = `${folder}/${contactGlyph(field)}.png`;
-    return `<td width="20" valign="middle" style="width:20px;padding:2px 8px 2px 0;line-height:0"><img src="${src}" alt="" width="14" height="14" style="display:block;border:0;width:14px;height:14px" /></td>`;
+    return `<td width="22" valign="middle" style="width:22px;padding:2px 8px 2px 0;line-height:0"><img src="${src}" alt="" width="16" height="16" style="display:block;border:0;width:16px;height:16px" /></td>`;
   };
   if (layout === "inline") {
     const cells = items

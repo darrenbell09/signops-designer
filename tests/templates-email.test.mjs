@@ -91,6 +91,25 @@ test("centered starter keeps the wordmark and rule centered", () => {
   });
   assert.match(html, /align="center"/);
   assert.match(html, /vale\.svg/);
+  assert.match(html, /margin:0 auto/);
+});
+
+test("starter previews resolve tokens and show contact icons", () => {
+  for (const starter of STARTERS) {
+    if (!starter.previewPerson || !starter.previewBrand) continue;
+    const { html } = renderSignature({
+      document: starter.document,
+      person: starter.previewPerson,
+      brand: starter.previewBrand,
+    });
+    assert.doesNotMatch(html, /\{\{/, starter.id);
+    const contact = starter.document.newMessage
+      .flatMap((row) => row.columns.flatMap((column) => column.blocks))
+      .find((block) => block.type === "contact");
+    if (contact?.type === "contact" && contact.icons) {
+      assert.match(html, /assets\/contact\/(?:email|phone|mobile|website)\.png/, starter.id);
+    }
+  }
 });
 
 test("freeform side-by-side and stacked layouts stay email-safe", () => {

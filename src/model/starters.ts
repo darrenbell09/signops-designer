@@ -31,7 +31,7 @@ function contact(
 ): Block {
   const block = createBlock("contact");
   if (block.type !== "contact") return block;
-  return { ...block, id, fields, layout, style: defaultStyle({ fontSize: 12, color: "muted" }), ...extra };
+  return { ...block, id, fields, layout, icons: true, style: defaultStyle({ fontSize: 12, color: "muted" }), ...extra };
 }
 
 function logo(id: string, width = 52, src = ""): Block {
@@ -946,7 +946,7 @@ export const STARTERS: StarterLayout[] = [
         text("m_name", "{{display_name}}", { bold: true, fontSize: 18, color: "ink", paddingY: 1 }),
         text("m_title", "{{job_title}}  ·  {{department}}", { color: "muted", fontSize: 13, paddingY: 2 }),
         divider("m_div", "muted"),
-        contact("m_contact", ["email", "phone", "website_url"], "stack"),
+        contact("m_contact", ["email", "phone", "website_url"], "stack", { icons: false }),
       ]),
     ], replyCompact),
   },
