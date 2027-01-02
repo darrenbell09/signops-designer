@@ -124,7 +124,7 @@ test("badge styles render a white icon on a colored cell", () => {
     brand: SAMPLE_BRAND,
   });
   assert.match(html, /src="\.\/assets\/social\/white\/linkedin\.png"/);
-  assert.match(html, /background:#121715/);
+  assert.match(html, /background:#17191C/);
   assert.match(html, /width="16"/);
 });
 

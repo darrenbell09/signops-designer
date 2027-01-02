@@ -41,7 +41,7 @@ test("light appearance keeps a white signature surface", () => {
     brand: SAMPLE_BRAND,
   });
   assert.match(html, /background:#FFFFFF/);
-  assert.match(html, /color:#121715/);
+  assert.match(html, /color:#17191C/);
 });
 
 test("dark preview places a dark transparent logo on a light plate", () => {
@@ -79,13 +79,13 @@ test("sample logo renders as an image and the divider keeps a visible rule", () 
   });
   assert.match(html, /<img src="\.\/assets\/logo\.svg"/);
   assert.match(html, /width="52"/);
-  assert.match(html, /border-top:2px solid #0B3D2E/);
+  assert.match(html, /border-top:3px solid #F0A860/);
   assert.doesNotMatch(html, />NV</);
   assert.match(html, /aria-label="LinkedIn"/);
-  assert.match(html, /src="\.\/assets\/social\/brand\/linkedin\.png"/);
+  assert.match(html, /src="\.\/assets\/social\/white\/linkedin\.png"/);
   assert.match(html, /<tr><td style="padding-right:6px"><a href="https:\/\/www\.linkedin\.com\/in\/example"/);
   assert.doesNotMatch(html, /<svg/i);
-  assert.match(html, /See this quarter/);
+  assert.match(html, /Summer sailings are open/);
 });
 
 test("missing photo omits the image column instead of initials", () => {

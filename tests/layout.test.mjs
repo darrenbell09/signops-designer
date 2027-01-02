@@ -32,13 +32,13 @@ test("layout HTML uses nested presentation tables and column widths", () => {
 
 test("beside drop creates a second column in the same row", () => {
   const doc = starterById("classic");
-  const logo = doc.newMessage[0]?.columns[0]?.blocks[0];
-  const photo = doc.newMessage[1]?.columns[0]?.blocks[0];
+  const photo = doc.newMessage[0]?.columns[0]?.blocks[0];
+  const logo = doc.newMessage[1]?.columns[0]?.blocks[0];
   assert.ok(logo && photo && photo.type === "photo");
   const rows = placeBlock(doc.newMessage, { ...photo, id: "drop-photo" }, { kind: "beside", blockId: logo.id, side: "left" });
-  assert.equal(rows[0]?.columns.length, 2);
-  assert.equal(rows[0]?.columns[0]?.blocks[0]?.type, "photo");
-  assert.equal(rows[0]?.columns[1]?.blocks[0]?.type, "logo");
+  assert.equal(rows[1]?.columns.length, 4);
+  assert.equal(rows[1]?.columns[0]?.blocks[0]?.type, "photo");
+  assert.equal(rows[1]?.columns[1]?.blocks[0]?.type, "logo");
 });
 
 test("width presets and divider widths stay within the row", () => {
@@ -85,8 +85,8 @@ test("hide on mobile omits a block only in the mobile render", () => {
 
 test("beside drop on a middle block keeps every existing block", () => {
   const doc = starterById("classic");
-  const title = doc.newMessage[1]?.columns[1]?.blocks[1];
-  const logo = doc.newMessage[0]?.columns[0]?.blocks[0];
+  const title = doc.newMessage[0]?.columns[1]?.blocks[1];
+  const logo = doc.newMessage[1]?.columns[0]?.blocks[0];
   assert.ok(title && logo);
   const rows = placeBlock(doc.newMessage, { ...logo, id: "drop-logo" }, { kind: "beside", blockId: title.id, side: "right" });
   const types = rows.flatMap((row) => row.columns.flatMap((column) => column.blocks.map((block) => block.type)));
@@ -97,34 +97,35 @@ test("beside drop on a middle block keeps every existing block", () => {
 
 test("moving a block into an empty column keeps the block", () => {
   const doc = starterById("classic");
-  const photo = doc.newMessage[1]?.columns[0]?.blocks[0];
-  const row = doc.newMessage[1];
+  const photo = doc.newMessage[0]?.columns[0]?.blocks[0];
+  const row = doc.newMessage[0];
   assert.ok(photo && row);
   const withEmpty = addColumn(doc.newMessage, row.id);
-  const empty = withEmpty[1]?.columns[2];
+  const empty = withEmpty[0]?.columns[2];
   assert.ok(empty);
   const rows = placeBlock(withEmpty, photo, { kind: "stack", columnId: empty.id, index: 0 });
-  assert.equal(rows[1]?.columns.some((column) => column.blocks.some((block) => block.id === photo.id)), true);
+  assert.equal(rows[0]?.columns.some((column) => column.blocks.some((block) => block.id === photo.id)), true);
 });
 
 test("dropping a block onto its own column keeps the block", () => {
   const doc = starterById("classic");
-  const photo = doc.newMessage[1]?.columns[0]?.blocks[0];
-  const column = doc.newMessage[1]?.columns[0];
+  const photo = doc.newMessage[0]?.columns[0]?.blocks[0];
+  const column = doc.newMessage[0]?.columns[0];
   assert.ok(photo && column);
   const rows = placeBlock(doc.newMessage, photo, { kind: "stack", columnId: column.id, index: 1 });
-  assert.equal(rows[1]?.columns[0]?.blocks[0]?.id, photo.id);
+  assert.equal(rows[0]?.columns[0]?.blocks[0]?.id, photo.id);
 });
 
 test("same-column downward drop lands after the target block", () => {
   const doc = starterById("classic");
-  const name = doc.newMessage[1]?.columns[1]?.blocks[0];
-  const title = doc.newMessage[1]?.columns[1]?.blocks[1];
-  const contact = doc.newMessage[1]?.columns[1]?.blocks[2];
-  const column = doc.newMessage[1]?.columns[1];
-  assert.ok(name && title && contact && column);
+  const name = doc.newMessage[0]?.columns[1]?.blocks[0];
+  const title = doc.newMessage[0]?.columns[1]?.blocks[1];
+  const divider = doc.newMessage[0]?.columns[1]?.blocks[2];
+  const contact = doc.newMessage[0]?.columns[1]?.blocks[3];
+  const column = doc.newMessage[0]?.columns[1];
+  assert.ok(name && title && divider && contact && column);
   const rows = placeBlock(doc.newMessage, name, { kind: "stack", columnId: column.id, index: 2 });
-  assert.deepEqual(rows[1]?.columns[1]?.blocks.map((block) => block.id), [title.id, name.id, contact.id]);
+  assert.deepEqual(rows[0]?.columns[1]?.blocks.map((block) => block.id), [title.id, name.id, divider.id, contact.id]);
 });
 
 test("inline text edits survive a save round trip", () => {

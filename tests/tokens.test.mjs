@@ -14,14 +14,17 @@ function cssVar(name) {
   return match[1].trim();
 }
 
-test("v6 tokens use Logo A green and Inter / JetBrains Mono", () => {
-  assert.equal(json.color.accent, "#0B3D2E");
-  assert.equal(json.color.primaryBtn, "#14201B");
-  assert.equal(json.color.bg, "#F5F6F5");
+test("tokens match the SignOps site ink, paper, and type", () => {
+  assert.equal(json.color.accent, "#17191C");
+  assert.equal(json.color.primaryBtn, "#17191C");
+  assert.equal(json.color.bg, "#FFFFFF");
+  assert.equal(json.color.accentSoft, "#FBE1D1");
   assert.match(json.type.font, /Inter/);
+  assert.match(json.type.fontHeading, /Source Serif 4/);
   assert.match(json.type.fontMono, /JetBrains Mono/);
   assert.equal(json.radius.pill, "999px");
-  assert.equal(json.meta.version, "v6");
+  assert.equal(json.radius.card, "24px");
+  assert.equal(json.meta.version, "steep");
 });
 
 test("token CSS custom properties match the JSON source", () => {
@@ -37,12 +40,14 @@ test("token CSS custom properties match the JSON source", () => {
   assert.match(cssVar("--so-font-mono"), /JetBrains Mono/);
 });
 
-test("self-hosted Inter and JetBrains Mono font files are present", () => {
+test("self-hosted Inter, Source Serif 4, and JetBrains Mono font files are present", () => {
   const fonts = join(root, "demo/fonts");
   assert.ok(readFileSync(join(fonts, "inter-latin-opsz-normal.woff2")).length > 1000);
+  assert.ok(readFileSync(join(fonts, "source-serif-4-latin-wght-normal.woff2")).length > 1000);
   assert.ok(readFileSync(join(fonts, "jetbrains-mono-latin-wght-normal.woff2")).length > 1000);
   const license = readFileSync(join(fonts, "LICENSE.txt"), "utf8");
   assert.match(license, /Inter/);
+  assert.match(license, /Source Serif 4/);
   assert.match(license, /JetBrains Mono/);
   assert.match(license, /SIL Open Font License/);
   assert.doesNotMatch(license, /IBM Plex/);

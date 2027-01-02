@@ -23,6 +23,7 @@ const LIGHT_SURFACE = "#FFFFFF";
 const LOGO_PLATE = "#F4F6F6";
 type Paint = {
   width: number;
+  contentWidth: number;
   person: Person;
   brand: BrandKit;
   appearance: RenderAppearance;
@@ -229,7 +230,7 @@ function renderBlock(block: Block, paint: Paint): string {
       const img = safeImageSrc(block.imageUrl || (block.mode === "image" ? paint.brand.bannerUrl : ""));
       const inner =
         block.mode === "image" && img
-          ? `<img src="${escapeHtml(img)}" alt="${label}" width="${paint.width}" style="display:block;border:0;width:${paint.width}px;height:auto" />`
+          ? `<img src="${escapeHtml(img)}" alt="${label}" width="${paint.contentWidth}" style="display:block;border:0;width:${paint.contentWidth}px;height:auto" />`
           : `<span style="display:inline-block;background:${colorOf({ ...paint, appearance: "light" }, block.background)};color:${colorOf({ ...paint, appearance: "light" }, block.color)};padding:${block.padY}px ${block.padX}px;font-family:${fontOf(paint.brand, block.style.font)};font-size:${block.style.fontSize}px;font-weight:700">${label}</span>`;
       return alignWrap(wrapLink(block.href, inner, paint), block.style.align);
     }
@@ -239,7 +240,7 @@ function renderBlock(block: Block, paint: Paint): string {
       return `<span style="${style}">${escapeHtml(text)}</span>`;
     }
     case "divider": {
-      const width = Math.round((paint.width * block.widthPercent) / 100);
+      const width = Math.max(8, Math.round((paint.contentWidth * block.widthPercent) / 100));
       const color = colorOf(paint, block.style.color);
       return alignWrap(
         `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="border-collapse:collapse;width:${width}px"><tr><td style="border-top:${block.thickness}px ${block.lineStyle} ${color};font-size:1px;line-height:1px;height:${block.thickness}px;width:${width}px">\u00a0</td></tr></table>`,
@@ -327,7 +328,10 @@ function renderColumn(column: LayoutColumn, paint: Paint, widthPx: number): stri
     const fill = paintBackground(column.background, paint) || column.background;
     return `<td width="${widthPx}" valign="${column.valign}" style="width:${widthPx}px;background:${fill};font-size:0;line-height:0;padding:0">\u00a0</td>`;
   }
-  const blocks = column.blocks.map((block) => renderBlock(block, paint)).filter(Boolean);
+  const border = column.borderWidth > 0 && column.borderColor ? column.borderWidth * 2 : 0;
+  const innerWidth = Math.max(8, widthPx - column.spacing.padding * 2 - border);
+  const columnPaint = { ...paint, contentWidth: innerWidth };
+  const blocks = column.blocks.map((block) => renderBlock(block, columnPaint)).filter(Boolean);
   if (!blocks.length) return "";
   const align = column.blocks.find((block) => block.style.align !== "left")?.style.align ?? "left";
   const inner = blocks
@@ -345,7 +349,9 @@ function renderRow(row: LayoutRow, paint: Paint): string {
   const gapTotal = row.gap * Math.max(0, columns.length - 1);
   const ruleWidth = 2;
   const ruleCount = columns.filter((column) => isRuleColumn(column)).length;
-  const usable = Math.max(0, paint.width - gapTotal - ruleCount * ruleWidth);
+  const rowBorder = row.borderWidth > 0 && row.borderColor ? row.borderWidth * 2 : 0;
+  const rowWidth = Math.max(40, paint.width - row.spacing.padding * 2 - rowBorder);
+  const usable = Math.max(0, rowWidth - gapTotal - ruleCount * ruleWidth);
   const flexWeight = columns.reduce((sum, column) => sum + (isRuleColumn(column) ? 0 : column.width), 0) || 100;
   const cells: string[] = [];
   const widths = columns.map((column) => (isRuleColumn(column) ? ruleWidth : Math.max(4, Math.round((usable * column.width) / flexWeight))));
@@ -362,7 +368,7 @@ function renderRow(row: LayoutRow, paint: Paint): string {
     cells.push(cell);
   });
   if (!cells.length) return "";
-  return `<tr><td valign="${row.valign}" style="${boxCss(row.background, row.borderWidth, row.borderColor, row.spacing.padding, row.spacing.margin, paint)}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${paint.width}" style="border-collapse:collapse;width:${paint.width}px"><tr>${cells.join("")}</tr></table></td></tr>`;
+  return `<tr><td valign="${row.valign}" style="${boxCss(row.background, row.borderWidth, row.borderColor, row.spacing.padding, row.spacing.margin, paint)}"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${rowWidth}" style="border-collapse:collapse;width:${rowWidth}px"><tr>${cells.join("")}</tr></table></td></tr>`;
 }
 
 function signatureWidth(value: number | undefined): number {
@@ -374,6 +380,7 @@ export function renderRows(rows: LayoutRow[], options: RenderOptions): string {
   const width = signatureWidth(options.width);
   const paint: Paint = {
     width,
+    contentWidth: width,
     person: options.person,
     brand: options.brand,
     appearance: options.appearance === "dark" ? "dark" : "light",

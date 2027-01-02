@@ -90,7 +90,7 @@ export function snapshotVersion(doc: SignatureDocument, label: string, extras: P
     label,
     savedAt: new Date().toISOString(),
     document: cloneDocument(doc),
-    author: extras.author ?? "IT admin",
+    author: extras.author ?? "Company admin",
     status: extras.status ?? "draft",
   };
   if (extras.summary) record.summary = extras.summary;

@@ -852,7 +852,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       const when = formatLocalTime(version.savedAt);
       btn.append(
         el("strong", {}, version.label),
-        el("span", { class: "sod-note" }, `${version.author ?? "IT admin"} · ${when}`),
+        el("span", { class: "sod-note" }, `${version.author ?? "Company admin"} · ${when}`),
       );
       if (version.status === "published") btn.append(el("span", { class: "sod-badge sod-badge-ok" }, "Published"));
       if (version.status === "current") btn.append(el("span", { class: "sod-badge" }, "Current"));
@@ -867,7 +867,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     if (selected) {
       detail.append(el("p", { class: "sod-label" }, selected.label.toUpperCase()));
       detail.append(
-        el("p", { class: "sod-note" }, `${selected.author ?? "IT admin"} · ${formatLocalTime(selected.savedAt)}`),
+        el("p", { class: "sod-note" }, `${selected.author ?? "Company admin"} · ${formatLocalTime(selected.savedAt)}`),
       );
       const thumb = el("div", { class: "sod-thumb sod-history-thumb" });
       thumb.innerHTML = renderRows(selected.document.newMessage, {

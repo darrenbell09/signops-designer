@@ -64,7 +64,7 @@ test("classic contact icons render hosted glyphs", () => {
   });
   assert.match(html, /assets\/contact\/email\.png/);
   assert.match(html, /assets\/contact\/phone\.png/);
-  assert.match(html, /assets\/people\/nia-voss\.jpg/);
+  assert.match(html, /assets\/people\/julia-tan\.jpg/);
   assert.doesNotMatch(html, /• /);
   assert.doesNotMatch(html, />E /);
   assert.doesNotMatch(html, />P /);
@@ -78,7 +78,7 @@ test("hairline accent columns stay two pixels wide", () => {
     person: starter.previewPerson,
     brand: starter.previewBrand,
   });
-  assert.match(html, /width="2"[^>]*background:#C4A46A/);
+  assert.match(html, /width="2"[^>]*background:#FFD166/);
 });
 
 test("centered starter keeps the wordmark and rule centered", () => {
@@ -90,7 +90,7 @@ test("centered starter keeps the wordmark and rule centered", () => {
     brand: starter.previewBrand,
   });
   assert.match(html, /align="center"/);
-  assert.match(html, /vale\.svg/);
+  assert.match(html, /larkspur\.svg/);
   assert.match(html, /margin:0 auto/);
 });
 
@@ -114,10 +114,11 @@ test("starter previews resolve tokens and show contact icons", () => {
 
 test("freeform side-by-side and stacked layouts stay email-safe", () => {
   const source = starterById("classic");
-  const photo = source.newMessage[1]?.columns[0]?.blocks[0];
-  const name = source.newMessage[1]?.columns[1]?.blocks[0];
-  const contact = source.newMessage[1]?.columns[1]?.blocks[2];
-  const banner = source.newMessage[2]?.columns[0]?.blocks.find((block) => block.type === "banner");
+  const blocks = source.newMessage.flatMap((row) => row.columns.flatMap((column) => column.blocks));
+  const photo = blocks.find((block) => block.type === "photo");
+  const name = blocks.find((block) => block.type === "text" && block.content === "{{display_name}}");
+  const contact = blocks.find((block) => block.type === "contact");
+  const banner = blocks.find((block) => block.type === "banner");
   assert.ok(photo && name && contact && banner);
   let rows = starterById("blank").newMessage;
   rows = placeBlock(rows, { ...name, id: "free-name" }, { kind: "row", index: 0 });

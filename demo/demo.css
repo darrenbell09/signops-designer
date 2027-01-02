@@ -1,4 +1,5 @@
 @font-face{font-family:"Inter";src:url("./fonts/inter-latin-opsz-normal.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url("./fonts/source-serif-4-latin-wght-normal.woff2") format("woff2");font-weight:200 900;font-style:normal;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url("./fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");font-weight:100 800;font-style:normal;font-display:swap}
 :root{
   --bg:var(--so-bg);
@@ -36,7 +37,7 @@
   --spring:var(--so-spring);
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:var(--text-sm)/1.45 var(--so-font);font-feature-settings:var(--so-font-features);font-variant-numeric:tabular-nums}
+html,body{margin:0;background:var(--so-bg-tint);color:var(--ink);font:var(--text-sm)/1.45 var(--so-font);font-feature-settings:var(--so-font-features);font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:var(--ink)}
 a{color:var(--accent-hover)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -53,7 +54,7 @@ a{color:var(--accent-hover)}
 .app.designer-focus .shell{grid-template-columns:1fr}
 .app.designer-focus .nav{display:none}
 .app.designer-focus .main.designer-main{padding:6px 8px 8px}
-.nav{background:transparent;padding:16px 12px;display:flex;flex-direction:column;gap:2px}
+.nav{background:var(--so-bg-tint);padding:16px 12px;display:flex;flex-direction:column;gap:2px;box-shadow:1px 0 0 var(--line)}
 .nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:var(--so-radius-md);cursor:pointer;font-weight:500;font-size:var(--text-sm);color:#3F3F46;transition:background var(--ease),color var(--ease),transform var(--spring),opacity var(--ease)}
 .nav button svg{flex:0 0 auto;color:#71717A}
 .nav button:hover{background:rgba(17,24,28,.04);color:var(--ink)}
@@ -65,9 +66,9 @@ a{color:var(--accent-hover)}
 .main.designer-main > div{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 #designer-host{min-width:0;max-width:100%;flex:1 1 auto;min-height:0;height:100%;display:flex;flex-direction:column}
 .head{display:flex;justify-content:space-between;gap:var(--space-4);align-items:flex-start;margin-bottom:28px;flex-wrap:wrap}
-.head h1{margin:0 0 4px;font-size:var(--text-xl);font-weight:600;letter-spacing:-0.03em}
+.head h1{margin:0 0 4px;font-family:var(--so-font-heading);font-size:32px;font-weight:600;letter-spacing:-0.03em}
 .actions,.tabs,.row{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}
-.btn{height:32px;padding:0 12px;border-radius:var(--so-radius-md);border:0;background:var(--surface);cursor:pointer;font-weight:500;font-size:var(--text-xs);box-shadow:0 0 0 1px var(--line);transition:background var(--ease),transform var(--spring),opacity var(--ease),color var(--ease)}
+.btn{height:36px;padding:0 16px;border-radius:var(--so-radius-pill);border:0;background:var(--surface);cursor:pointer;font-weight:500;font-size:var(--text-xs);box-shadow:0 0 0 1px var(--line);transition:background var(--ease),transform var(--spring),opacity var(--ease),color var(--ease)}
 .btn:hover{background:var(--surface2)}
 .btn:active{transform:scale(.98);opacity:.86}
 .btn.primary{background:var(--so-primary-btn);color:#fff;box-shadow:none}
@@ -83,7 +84,7 @@ a{color:var(--accent-hover)}
 .badge{display:inline-block;padding:2px 8px;border-radius:var(--so-radius-pill);border:0;background:var(--so-surface-3);color:var(--so-ink-2);font-size:11px;font-weight:600}
 .badge.ok{background:var(--ok-soft);color:#121715}
 .badge.warn{background:var(--warn-soft);color:#121715}
-.card,.panel{background:var(--surface);border:0;border-radius:10px;padding:20px;margin-bottom:16px;box-shadow:0 0 0 1px var(--line)}
+.card,.panel{background:var(--surface);border:0;border-radius:var(--so-radius-card);padding:20px;margin-bottom:16px;box-shadow:0 0 0 1px var(--line)}
 .card{transition:box-shadow var(--ease),transform var(--spring),opacity var(--ease)}
 .card:hover{box-shadow:0 0 0 1px var(--line),0 8px 24px rgba(17,24,28,.05)}
 .kpis .card,.sig{animation:rise 280ms var(--spring) both}
@@ -111,7 +112,7 @@ a{color:var(--accent-hover)}
 .recent button:hover{background:var(--surface);box-shadow:inset 0 1px 0 #fff,var(--elev-1)}
 .panel > strong,.card > strong{font-size:15px}
 .field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:var(--text-sm)}
-.field input,.field select,.field textarea,.search{border:0;border-radius:var(--so-radius-md);padding:8px 10px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.field input,.field select,.field textarea,.search{border:0;border-radius:var(--so-radius-pill);padding:8px 14px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
 .field select,select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#3E4E53 50%),linear-gradient(135deg,#3E4E53 50%,transparent 50%);background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:28px}
 .search{min-width:200px;height:32px;box-shadow:inset 0 0 0 1px var(--line),var(--elev-1)}
 .menu{position:relative}

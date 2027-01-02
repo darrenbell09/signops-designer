@@ -98,7 +98,7 @@ test("dark banner keeps the brand fill and mid-contrast label", () => {
     brand: SAMPLE_BRAND,
     appearance: "dark",
   });
-  assert.match(html, /background:#0E6B6B/i);
+  assert.match(html, /background:#1F3A5F/i);
   assert.match(html, /color:#F4FFFE/);
   assert.doesNotMatch(html, /color:#FFFFFF/);
 });

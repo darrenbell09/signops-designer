@@ -33,9 +33,17 @@ export function expandZoomScroll(root: HTMLElement, zoom: 100 | 125 | 150 | "fit
   const stage = root.querySelector<HTMLElement>(".sod-stage");
   const sizer = root.querySelector<HTMLElement>(".sod-stage-sizer");
   if (!stage || !sizer) return;
-  if (mobile || zoom === 100 || zoom === "fit") {
+  if (mobile) {
     sizer.style.width = "";
     sizer.style.height = "";
+    sizer.style.margin = "";
+    return;
+  }
+  if (zoom === "fit") return;
+  if (zoom === 100) {
+    sizer.style.width = "";
+    sizer.style.height = "";
+    sizer.style.margin = "";
     return;
   }
   const scale = zoom / 100;
@@ -58,7 +66,7 @@ export function fitCanvas(drop: HTMLElement): void {
   parent.style.height = `${Math.ceil(drop.offsetHeight * scale)}px`;
 }
 
-/** Scale the email stage so the signature fills the available canvas. */
+/** Scale the email stage so the signature fills the canvas. Export width stays unchanged. */
 export function fitStage(root: HTMLElement): void {
   const scroll = root.querySelector<HTMLElement>(".sod-canvas-scroll");
   const stage = root.querySelector<HTMLElement>(".sod-stage");
@@ -66,17 +74,19 @@ export function fitStage(root: HTMLElement): void {
   const sizer = root.querySelector<HTMLElement>(".sod-stage-sizer");
   if (!scroll || !stage || !mail || !sizer) return;
   stage.style.transform = "none";
-  stage.style.width = "";
+  stage.style.width = "max-content";
   sizer.style.width = "";
   sizer.style.height = "";
-  const availableW = Math.max(160, scroll.clientWidth - 24);
-  const availableH = Math.max(160, scroll.clientHeight - 24);
-  const neededW = Math.max(stage.offsetWidth, mail.offsetWidth, 320);
+  const marginX = 56;
+  const marginY = 40;
+  const availableW = Math.max(160, scroll.clientWidth - marginX * 2);
+  const availableH = Math.max(160, scroll.clientHeight - marginY * 2);
+  const neededW = Math.max(mail.offsetWidth, 320);
   const neededH = Math.max(stage.offsetHeight, mail.offsetHeight, 180);
-  const scale = Math.min(2.6, Math.min(availableW / neededW, availableH / neededH));
-  if (Math.abs(scale - 1) < 0.01) return;
+  const scale = Math.min(1.85, availableW / neededW, availableH / neededH);
   stage.style.transformOrigin = "top center";
   stage.style.transform = `scale(${scale})`;
   sizer.style.width = `${Math.ceil(neededW * scale)}px`;
   sizer.style.height = `${Math.ceil(neededH * scale)}px`;
+  sizer.style.margin = "0 auto";
 }
