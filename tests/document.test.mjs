@@ -6,7 +6,7 @@ test("parse accepts a starter document and round-trips JSON", () => {
   const doc = starterById("classic");
   const loaded = loadDocument(saveDocument(doc));
   assert.equal(loaded.schemaVersion, 2);
-  assert.equal(loaded.name, "Classic details");
+  assert.equal(loaded.name, "Photo-left classic");
   assert.ok(loaded.newMessage.length > 0);
   assert.ok(loaded.reply.length > 0);
 });

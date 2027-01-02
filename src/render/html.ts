@@ -262,8 +262,9 @@ function columnHasContent(column: LayoutColumn, paint: Paint): boolean {
 function renderColumn(column: LayoutColumn, paint: Paint, widthPx: number): string {
   const blocks = column.blocks.map((block) => renderBlock(block, paint)).filter(Boolean);
   if (!blocks.length) return "";
+  const align = column.blocks.find((block) => block.style.align !== "left")?.style.align ?? "left";
   const inner = blocks
-    .map((html, index) => `<tr><td style="padding-top:${index === 0 ? 0 : 2}px">${html}</td></tr>`)
+    .map((html, index) => `<tr><td align="${align}" style="padding-top:${index === 0 ? 0 : 2}px;text-align:${align}">${html}</td></tr>`)
     .join("");
   const table = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${widthPx}" style="border-collapse:collapse;width:${widthPx}px">${inner}</table>`;
   return `<td width="${widthPx}" valign="${column.valign}" style="width:${widthPx}px;${boxCss(column.background, column.borderWidth, column.borderColor, column.spacing.padding, column.spacing.margin, paint)}">${table}</td>`;
@@ -278,9 +279,9 @@ function renderRow(row: LayoutRow, paint: Paint): string {
   const usable = TABLE_WIDTH - gapTotal;
   const totalWeight = columns.reduce((sum, column) => sum + column.width, 0) || 100;
   const cells: string[] = [];
-  const widths = columns.map((column) => Math.max(24, Math.round((usable * column.width) / totalWeight)));
+  const widths = columns.map((column) => Math.max(4, Math.round((usable * column.width) / totalWeight)));
   const drift = usable - widths.reduce((sum, width) => sum + width, 0);
-  if (widths.length) widths[widths.length - 1] = Math.max(24, (widths[widths.length - 1] ?? 24) + drift);
+  if (widths.length) widths[widths.length - 1] = Math.max(4, (widths[widths.length - 1] ?? 4) + drift);
   columns.forEach((column, index) => {
     const widthPx = widths[index] ?? 24;
     const cell = renderColumn(column, paint, widthPx);

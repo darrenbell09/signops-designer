@@ -2,12 +2,13 @@ import { rowFromBlocks } from "../model/layout.ts";
 import type { Block, BrandKit, DarkModeColors, DropTarget, LayoutRow, Person, RenderAppearance } from "../model/types.ts";
 import { renderRows } from "../render/html.ts";
 import { el } from "./dom.ts";
+import { collectDropHits, resolveDropHit, type DropGuide } from "./dropHit.ts";
 import { icon } from "./icons.ts";
 import { isHexColor } from "../model/style.ts";
 import { DEFAULT_ZOOM, ZOOM_LEVELS, zoomClass, type ZoomLevel } from "./zoom.ts";
 
 export type CanvasActions = {
-  selectBlock: (id: string) => void;
+  selectBlock: (id: string, additive?: boolean) => void;
   selectRow: (id: string) => void;
   selectColumn: (id: string) => void;
   draftText: (id: string, content: string) => void;
@@ -25,6 +26,7 @@ export type CanvasActions = {
 export type CanvasState = {
   rows: LayoutRow[];
   selectedId: string | null;
+  selectedIds?: string[];
   selectedRowId: string | null;
   selectedColumnId: string | null;
   person: Person;
@@ -65,6 +67,71 @@ function insertion(label: string, target: DropTarget, actions: CanvasActions): H
   return zone;
 }
 
+function guideLabel(guide: DropGuide): string {
+  switch (guide) {
+    case "left":
+      return "Place left";
+    case "right":
+      return "Place right";
+    case "above":
+      return "Place above";
+    case "below":
+      return "Place below";
+    case "into":
+      return "Drop into column";
+    case "row":
+      return "New row";
+    default: {
+      const exhaustive: never = guide;
+      return exhaustive;
+    }
+  }
+}
+
+function paintGuide(drop: HTMLElement, guide: DropGuide, rect: DOMRect | null): void {
+  let overlay = drop.querySelector<HTMLElement>(".sod-drop-guide");
+  if (!overlay) {
+    overlay = el("div", { class: "sod-drop-guide", "aria-hidden": "true" });
+    overlay.append(el("span", { class: "sod-drop-guide-label" }));
+    drop.append(overlay);
+  }
+  overlay.dataset.guide = guide;
+  overlay.hidden = false;
+  const label = overlay.querySelector(".sod-drop-guide-label");
+  if (label) label.textContent = guideLabel(guide);
+  const host = drop.getBoundingClientRect();
+  if (!rect) {
+    overlay.style.left = "8px";
+    overlay.style.top = "8px";
+    overlay.style.width = `${Math.max(24, host.width - 16)}px`;
+    overlay.style.height = "4px";
+    return;
+  }
+  if (guide === "left" || guide === "right") {
+    overlay.style.top = `${rect.top - host.top}px`;
+    overlay.style.height = `${rect.height}px`;
+    overlay.style.width = "4px";
+    overlay.style.left = `${(guide === "left" ? rect.left : rect.right) - host.left - 2}px`;
+    return;
+  }
+  overlay.style.left = `${rect.left - host.left}px`;
+  overlay.style.width = `${rect.width}px`;
+  overlay.style.height = guide === "into" ? `${rect.height}px` : "4px";
+  if (guide === "above" || guide === "row") overlay.style.top = `${rect.top - host.top - 2}px`;
+  else if (guide === "below") overlay.style.top = `${rect.bottom - host.top - 2}px`;
+  else overlay.style.top = `${rect.top - host.top}px`;
+}
+
+function hideGuide(drop: HTMLElement): void {
+  const overlay = drop.querySelector<HTMLElement>(".sod-drop-guide");
+  if (overlay) overlay.hidden = true;
+}
+
+function hitFromEvent(drop: HTMLElement, event: DragEvent) {
+  const hits = collectDropHits(drop);
+  return resolveDropHit(event.clientX, event.clientY, hits.blocks, hits.columns, hits.rows);
+}
+
 export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLElement {
   const zoom = state.zoom ?? DEFAULT_ZOOM;
   const pane = el("div", {
@@ -85,20 +152,45 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   const bar = el("div", { class: "sod-mail-bar" });
   bar.append(el("span", { class: "sod-mail-dot" }), el("span", { class: "sod-mail-dot" }), el("span", { class: "sod-mail-dot" }));
   bar.append(el("span", { class: "sod-mail-title" }, "Message"));
+  bar.append(el("span", { class: "sod-mail-width" }, state.mobile ? "360px preview" : "Email width 320px"));
   const body = el("div", { class: "sod-mail-body" });
   body.append(el("p", { class: "sod-note" }, "To: partner@external.example · Subject: Q1 plan"));
   const drop = el("div", { class: "sod-drop" });
-  drop.addEventListener("dragover", (event) => {
-    event.preventDefault();
-    pane.closest(".sod-root")?.classList.add("sod-dragging");
-  });
+  const selected = new Set(state.selectedIds ?? (state.selectedId ? [state.selectedId] : []));
+  drop.addEventListener(
+    "dragover",
+    (event) => {
+      event.preventDefault();
+      pane.closest(".sod-root")?.classList.add("sod-dragging");
+      const hit = hitFromEvent(drop, event);
+      paintGuide(drop, hit.guide, hit.rect as DOMRect | null);
+      drop.dataset.dropKind = hit.target.kind;
+    },
+    true,
+  );
   drop.addEventListener("dragleave", (event) => {
-    if (event.target === drop) pane.closest(".sod-root")?.classList.remove("sod-dragging");
+    if (event.target === drop) {
+      pane.closest(".sod-root")?.classList.remove("sod-dragging");
+      hideGuide(drop);
+    }
   });
-  drop.addEventListener("drop", () => pane.closest(".sod-root")?.classList.remove("sod-dragging"));
+  drop.addEventListener(
+    "drop",
+    (event) => {
+      pane.closest(".sod-root")?.classList.remove("sod-dragging");
+      hideGuide(drop);
+      const payload = payloadOf(event);
+      if (!payload) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const hit = hitFromEvent(drop, event);
+      actions.drop(payload, hit.target);
+    },
+    true,
+  );
   drop.append(insertion("Insert row at start", { kind: "row", index: 0 }, actions));
   state.rows.forEach((row, rowIndex) => {
-    drop.append(renderRow(row, rowIndex, state, actions));
+    drop.append(renderRow(row, rowIndex, state, actions, selected));
     drop.append(insertion("Insert row", { kind: "row", index: rowIndex + 1 }, actions));
   });
   if (!state.rows.length) drop.append(el("p", { class: "sod-empty" }, "Drop a block here to start the signature."));
@@ -124,9 +216,18 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   return pane;
 }
 
-function renderRow(row: LayoutRow, rowIndex: number, state: CanvasState, actions: CanvasActions): HTMLElement {
+function renderRow(
+  row: LayoutRow,
+  rowIndex: number,
+  state: CanvasState,
+  actions: CanvasActions,
+  selected: Set<string>,
+): HTMLElement {
   const hasBg = isHexColor(row.background);
-  const wrap = el("div", { class: `sod-layout-row${state.selectedRowId === row.id ? " selected" : ""}${hasBg ? " has-bg" : ""}` });
+  const wrap = el("div", {
+    class: `sod-layout-row${state.selectedRowId === row.id ? " selected" : ""}${hasBg ? " has-bg" : ""}`,
+    "data-row": row.id,
+  });
   if (hasBg) wrap.style.background = row.background;
   const chrome = el("button", {
     class: "sod-row-handle",
@@ -142,16 +243,29 @@ function renderRow(row: LayoutRow, rowIndex: number, state: CanvasState, actions
   });
   chrome.addEventListener("dragend", () => wrap.closest(".sod-root")?.classList.remove("sod-dragging"));
   const cols = el("div", { class: "sod-layout-cols" });
-  cols.style.gridTemplateColumns = row.columns.map((column) => `${column.width}fr`).join(" 8px ");
+  cols.style.gridTemplateColumns = row.columns.map((column) => (column.width <= 4 ? "2px" : `${column.width}fr`)).join(" 8px ");
   row.columns.forEach((column, columnIndex) => {
-    const col = el("div", { class: `sod-layout-col${state.selectedColumnId === column.id ? " selected" : ""}` });
+    const col = el("div", {
+      class: `sod-layout-col${state.selectedColumnId === column.id ? " selected" : ""}`,
+      "data-column": column.id,
+    });
+    if (isHexColor(column.background)) col.style.background = column.background;
+    if (column.borderWidth > 0 && isHexColor(column.borderColor)) {
+      col.style.boxShadow = `inset 0 0 0 ${column.borderWidth}px ${column.borderColor}`;
+    }
     col.addEventListener("click", (event) => {
       if (event.target === col) actions.selectColumn(column.id);
     });
     markDrop(col, { kind: "stack", columnId: column.id, index: column.blocks.length }, actions);
+    if (column.width <= 4 && isHexColor(column.background)) {
+      col.classList.add("sod-rule-col");
+      cols.append(col);
+      if (columnIndex < row.columns.length - 1) cols.append(divider(row, columnIndex, cols, actions));
+      return;
+    }
     col.append(insertion("Drop at start of column", { kind: "stack", columnId: column.id, index: 0 }, actions));
     column.blocks.forEach((block, blockIndex) => {
-      col.append(renderBlock(block, state, actions));
+      col.append(renderBlock(block, state, actions, selected.has(block.id)));
       col.append(insertion("Drop in column", { kind: "stack", columnId: column.id, index: blockIndex + 1 }, actions));
     });
     if (!column.blocks.length) {
@@ -189,7 +303,7 @@ function divider(row: LayoutRow, index: number, cols: HTMLElement, actions: Canv
       const right = next[index + 1] ?? 50;
       next[index] = left + delta;
       next[index + 1] = right - delta;
-      cols.style.gridTemplateColumns = next.map((width) => `${Math.max(8, width)}fr`).join(" 8px ");
+      cols.style.gridTemplateColumns = next.map((width) => `${Math.max(2, width)}fr`).join(" 8px ");
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -202,9 +316,8 @@ function divider(row: LayoutRow, index: number, cols: HTMLElement, actions: Canv
   return handle;
 }
 
-function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): HTMLElement {
-  const selected = state.selectedId === block.id;
-  const editing = selected && (block.type === "text" || block.type === "legal");
+function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, selected: boolean): HTMLElement {
+  const editing = selected && state.selectedId === block.id && (block.type === "text" || block.type === "legal");
   const media = block.type === "logo" || block.type === "photo";
   const card = el("div", {
     class: `sod-block${selected ? " selected" : ""}${media ? " sod-media" : ""}`,
@@ -223,16 +336,15 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
     card.classList.remove("dragging");
     card.closest(".sod-root")?.classList.remove("sod-dragging");
     window.getSelection()?.removeAllRanges();
-    actions.selectBlock("");
   });
   card.setAttribute("role", "button");
   card.setAttribute("aria-label", `${block.type} block`);
+  card.setAttribute("aria-pressed", selected ? "true" : "false");
   card.addEventListener("click", (event) => {
     event.stopPropagation();
     const target = event.target;
     if (target instanceof HTMLElement && target.closest("a") && !target.closest(".sod-add-logo")) event.preventDefault();
-    if (selected) return;
-    actions.selectBlock(block.id);
+    actions.selectBlock(block.id, event.shiftKey || event.metaKey || event.ctrlKey);
   });
   card.addEventListener("keydown", (event) => {
     if (event.target !== card) return;
@@ -257,6 +369,7 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
   } else if (editing) {
     const edit = el("div", { class: "sod-inline", contenteditable: "true", role: "textbox", "aria-label": "Edit text" });
     edit.textContent = block.content;
+    edit.style.textAlign = block.style.align;
     const publish = () => actions.draftText(block.id, edit.textContent ?? "");
     edit.addEventListener("click", (event) => event.stopPropagation());
     edit.addEventListener("input", publish);
@@ -285,7 +398,6 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions): 
       darkMode: state.darkMode,
     });
   }
-  // Pin the dark-logo warning to the logo image/body, not the full row width.
   if (block.type === "logo" && state.warnDarkLogo) {
     body.append(
       el(

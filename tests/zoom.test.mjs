@@ -12,8 +12,8 @@ import {
 } from "../src/editor/zoom.ts";
 
 describe("designer zoom", () => {
-  it("defaults to 125%", () => {
-    assert.equal(DEFAULT_ZOOM, 125);
+  it("defaults to Fit so the canvas uses the available space", () => {
+    assert.equal(DEFAULT_ZOOM, "fit");
     assert.deepEqual([...ZOOM_LEVELS], [100, 125, 150]);
     assert.equal(zoomClass(125), "sod-zoom-125");
     assert.equal(zoomClass("fit"), "sod-zoom-fit");
@@ -46,10 +46,10 @@ describe("designer zoom", () => {
 
   it("persists zoom in sessionStorage and restores it on mount", () => {
     assert.equal(ZOOM_STORAGE_KEY, "sod-zoom");
-    assert.equal(parseStoredZoom(null), 125);
+    assert.equal(parseStoredZoom(null), "fit");
     assert.equal(parseStoredZoom("150"), 150);
     assert.equal(parseStoredZoom("fit"), "fit");
-    assert.equal(parseStoredZoom("nope"), 125);
+    assert.equal(parseStoredZoom("nope"), "fit");
     const memory = new Map();
     const storage = {
       getItem: (key) => memory.get(key) ?? null,

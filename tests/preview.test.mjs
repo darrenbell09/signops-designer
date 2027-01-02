@@ -10,7 +10,7 @@ import {
 
 test("starter layouts parse and render, with Blank first", () => {
   assert.equal(STARTERS[0]?.id, "blank");
-  assert.equal(STARTERS.length, 8);
+  assert.ok(STARTERS.length >= 13);
   for (const starter of STARTERS) {
     const { html } = renderSignature({
       document: starter.document,

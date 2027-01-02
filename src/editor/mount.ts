@@ -16,12 +16,14 @@ import {
   appendBlock,
   createBlock,
   duplicateBlock,
+  duplicateBlocks,
   duplicateRow,
   moveBlock,
   moveBlockBy,
   moveRow,
   placeBlock,
   removeBlock,
+  removeBlocks,
   removeRow,
   setColumnWidths,
   setRowPreset,
@@ -40,7 +42,7 @@ import { renderHtml, renderRows } from "../render/html.ts";
 import { renderCanvas } from "./canvas.ts";
 import { el, isTypingTarget } from "./dom.ts";
 import { commitEdit, createEditSession, draftEdit } from "./editing.ts";
-import { expandZoomScroll, fitCanvas, fitFrame } from "./fitPreview.ts";
+import { expandZoomScroll, fitFrame, fitStage } from "./fitPreview.ts";
 import { icon } from "./icons.ts";
 import { renderDeliverabilityPanel } from "./deliverabilityPanel.ts";
 import { renderInspector } from "./inspector.ts";
@@ -94,7 +96,13 @@ function fitEditorPreviews(root: HTMLElement, zoom: ZoomLevel, mobile: boolean):
   // Fixed zoom levels use CSS classes (no inline transforms). Fit mode may scale the drop target.
   if (zoom === "fit" && !mobile) {
     const drop = root.querySelector<HTMLElement>(".sod-drop");
-    if (drop) fitCanvas(drop);
+    const body = drop?.parentElement;
+    if (drop) {
+      drop.style.transform = "";
+      drop.style.width = "";
+    }
+    if (body) body.style.height = "";
+    fitStage(root);
   }
   expandZoomScroll(root, zoom, mobile);
 }
@@ -110,8 +118,11 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   let selectedVersionId: string | null = versions[0]?.id ?? null;
   let galleryPick: string | null = STARTERS.some((item) => item.id === "classic") ? "starter:classic" : STARTERS[0] ? `starter:${STARTERS[0].id}` : null;
   let selectedId: string | null = firstBlockId(history.present.newMessage);
+  let selectedIds: string[] = selectedId ? [selectedId] : [];
   let selectedRowId: string | null = null;
   let selectedColumnId: string | null = null;
+  let leftOpen = true;
+  let rightOpen = true;
   let variant: RenderVariant = "newMessage";
   let client: ClientPreview = "outlook-desktop";
   let theme: ThemePreview = "light";
@@ -166,8 +177,11 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     wrap.replaceChildren();
     wrap.append(topBar(), previewBar());
     wrap.append(mobileTabs());
-    const grid = el("div", { class: "sod-grid", "data-pane": mobilePane });
-    grid.append(toolbox(), canvas(), inspector());
+    const grid = el("div", {
+      class: `sod-grid${leftOpen ? "" : " left-collapsed"}${rightOpen ? "" : " right-collapsed"}`,
+      "data-pane": mobilePane,
+    });
+    grid.append(toolbox(), canvasShell(), inspector());
     wrap.append(grid);
     if (showGallery) wrap.append(gallery());
     if (showHistory) wrap.append(historyView());
@@ -325,11 +339,13 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   function applyGalleryPick(): void {
     const [kind, id] = (galleryPick ?? "").split(":");
     if (kind === "layout") {
+      // layout: picks remain supported for hosts that stored an older gallery id.
       const preset = LAYOUT_PRESETS.find((item) => item.id === id);
       if (!preset) return;
       const next = cloneDocument(history.present);
       const rows = preset.rows();
       selectedId = firstBlockId(rows);
+      selectedIds = selectedId ? [selectedId] : [];
       showGallery = false;
       commit(withTree(next, variant, rows));
       return;
@@ -340,6 +356,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     versions = sampleVersionHistory(history.present);
     selectedVersionId = versions[0]?.id ?? null;
     selectedId = firstBlockId(history.present.newMessage);
+    selectedIds = selectedId ? [selectedId] : [];
     showGallery = false;
     render();
   }
@@ -370,16 +387,6 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       const pick = `starter:${starter.id}`;
       grid.append(
         galleryCard(pick, starter.name, starter.blurb, rows, starter.id === "classic", () => {
-          galleryPick = pick;
-          render();
-        }),
-      );
-    }
-    for (const preset of LAYOUT_PRESETS) {
-      if (preset.id === "blank") continue;
-      const pick = `layout:${preset.id}`;
-      grid.append(
-        galleryCard(pick, preset.name, preset.blurb, preset.rows(), false, () => {
           galleryPick = pick;
           render();
         }),
@@ -423,7 +430,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     const head = el("div", { class: "sod-card-head" });
     head.append(el("h3", {}, name));
     if (isDefault) head.append(el("span", { class: "sod-badge sod-badge-ok" }, "Default"));
-    const thumb = el("div", { class: "sod-thumb" });
+    const thumb = el("div", { class: "sod-thumb sod-thumb-lg" });
     thumb.innerHTML = renderRows(rows, {
       person,
       brand,
@@ -533,11 +540,38 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     return pane;
   }
 
+  function canvasShell(): HTMLElement {
+    const shell = el("div", { class: "sod-canvas-shell" });
+    const leftToggle = el("button", {
+      class: "sod-pane-toggle left",
+      type: "button",
+      "aria-label": leftOpen ? "Collapse blocks panel" : "Expand blocks panel",
+      "aria-pressed": leftOpen ? "true" : "false",
+    }, leftOpen ? "‹" : "›");
+    leftToggle.addEventListener("click", () => {
+      leftOpen = !leftOpen;
+      render();
+    });
+    const rightToggle = el("button", {
+      class: "sod-pane-toggle right",
+      type: "button",
+      "aria-label": rightOpen ? "Collapse style panel" : "Expand style panel",
+      "aria-pressed": rightOpen ? "true" : "false",
+    }, rightOpen ? "›" : "‹");
+    rightToggle.addEventListener("click", () => {
+      rightOpen = !rightOpen;
+      render();
+    });
+    shell.append(leftToggle, canvas(), rightToggle);
+    return shell;
+  }
+
   function canvas(): HTMLElement {
     return renderCanvas(
       {
         rows: tree(),
         selectedId,
+        selectedIds,
         selectedRowId,
         selectedColumnId,
         person,
@@ -552,12 +586,21 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         samplePerson,
       },
       {
-        selectBlock: (id) => {
+        selectBlock: (id, additive = false) => {
           commitText();
-          selectedId = id || null;
+          if (!id) {
+            selectedId = null;
+            selectedIds = [];
+          } else if (additive) {
+            selectedIds = selectedIds.includes(id) ? selectedIds.filter((item) => item !== id) : [...selectedIds, id];
+            selectedId = selectedIds[selectedIds.length - 1] ?? id;
+          } else {
+            selectedId = id;
+            selectedIds = [id];
+          }
           selectedRowId = null;
           selectedColumnId = null;
-          focusInline = Boolean(id);
+          focusInline = Boolean(selectedId) && !additive;
           render();
         },
         selectRow: (id) => {
@@ -582,10 +625,12 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
         drop: (payload, target) => applyDrop(payload, target),
         moveBlock: (id, delta) => setTree(moveBlockBy(tree(), id, delta)),
         shiftColumn: (id, delta) => setTree(shiftBlockColumn(tree(), id, delta)),
-        duplicate: (id) => setTree(duplicateBlock(tree(), id)),
+        duplicate: (id) => setTree(duplicateBlocks(tree(), selectedIds.includes(id) ? selectedIds : [id])),
         remove: (id) => {
+          const ids = selectedIds.includes(id) ? selectedIds : [id];
           selectedId = null;
-          setTree(removeBlock(tree(), id));
+          selectedIds = [];
+          setTree(removeBlocks(tree(), ids));
         },
         resize: (rowId, widths) => setTree(setColumnWidths(tree(), rowId, widths)),
         patchStyle: (id, patch) => {
@@ -952,6 +997,16 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     if (isTypingTarget(event.target)) return;
     if (event.key === "Escape") {
       selectedId = null;
+      selectedIds = [];
+      selectedRowId = null;
+      selectedColumnId = null;
+      render();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+      event.preventDefault();
+      selectedIds = tree().flatMap((row) => row.columns.flatMap((column) => column.blocks.map((block) => block.id)));
+      selectedId = selectedIds[0] ?? null;
       selectedRowId = null;
       selectedColumnId = null;
       render();
@@ -964,6 +1019,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
       const index = selectedId ? ids.indexOf(selectedId) : -1;
       const next = event.key === "ArrowDown" ? Math.min(ids.length - 1, index + 1) : Math.max(0, index <= 0 ? 0 : index - 1);
       selectedId = ids[next] ?? ids[0] ?? null;
+      selectedIds = selectedId ? [selectedId] : [];
       selectedRowId = null;
       selectedColumnId = null;
       render();
@@ -990,14 +1046,15 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     if (!selectedId) return;
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
-      const id = selectedId;
+      const ids = selectedIds.length ? selectedIds : [selectedId];
       selectedId = null;
-      setTree(removeBlock(tree(), id));
+      selectedIds = [];
+      setTree(removeBlocks(tree(), ids));
       return;
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
       event.preventDefault();
-      setTree(duplicateBlock(tree(), selectedId));
+      setTree(duplicateBlocks(tree(), selectedIds.length ? selectedIds : [selectedId]));
       return;
     }
     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
@@ -1020,6 +1077,7 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     load(input: unknown) {
       history = createHistory(parseDocument(input));
       selectedId = firstBlockId(history.present.newMessage);
+      selectedIds = selectedId ? [selectedId] : [];
       showGallery = false;
       render();
     },

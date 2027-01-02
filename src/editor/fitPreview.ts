@@ -54,3 +54,26 @@ export function fitCanvas(drop: HTMLElement): void {
   drop.style.transform = `scale(${scale})`;
   parent.style.height = `${Math.ceil(drop.offsetHeight * scale)}px`;
 }
+
+/** Scale the email stage so the 320px signature uses the available canvas. */
+export function fitStage(root: HTMLElement): void {
+  const scroll = root.querySelector<HTMLElement>(".sod-canvas-scroll");
+  const stage = root.querySelector<HTMLElement>(".sod-stage");
+  const mail = root.querySelector<HTMLElement>(".sod-mail");
+  const sizer = root.querySelector<HTMLElement>(".sod-stage-sizer");
+  if (!scroll || !stage || !mail || !sizer) return;
+  stage.style.transform = "none";
+  stage.style.width = "";
+  sizer.style.width = "";
+  sizer.style.height = "";
+  const availableW = Math.max(160, scroll.clientWidth - 48);
+  const availableH = Math.max(160, scroll.clientHeight - 48);
+  const neededW = Math.max(mail.offsetWidth, 320);
+  const neededH = Math.max(mail.offsetHeight, 180);
+  const scale = Math.min(2.2, Math.max(1, Math.min(availableW / neededW, availableH / neededH)));
+  if (scale <= 1.01) return;
+  stage.style.transformOrigin = "top center";
+  stage.style.transform = `scale(${scale})`;
+  sizer.style.width = `${Math.ceil(neededW * scale)}px`;
+  sizer.style.height = `${Math.ceil(neededH * scale)}px`;
+}

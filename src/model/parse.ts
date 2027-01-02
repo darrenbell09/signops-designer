@@ -197,7 +197,7 @@ function parseLegacyBlock(value: unknown): LegacyNode {
 function parseColumn(value: unknown): LayoutColumn {
   const raw = asRecord(value, "column");
   const blocks = Array.isArray(raw.blocks) ? raw.blocks.map(parseBlock) : [];
-  const column = createColumn(blocks, clampInt(raw.width, 8, 100, 100));
+  const column = createColumn(blocks, clampInt(raw.width, 2, 100, 100));
   return {
     ...column,
     id: asString(raw.id) || column.id,

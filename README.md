@@ -9,7 +9,20 @@ This repository holds the editor library and a static demo. It is not wired into
 - A TypeScript signature document model with schema version 2, including row and column layouts
 - A renderer that emits table-based HTML and a plain-text alternative
 - An allowlist HTML sanitizer on the render path
-- An embeddable designer: template gallery with live previews, a visual block palette, drag-and-drop with drop indicators, an inspector `+ Insert field` menu, brand kit styles, undo/redo, version history, reply versus new-message layouts, a floating zoom control that stays visible at 125%, and client preview simulations including a remapped dark-mode preview
+- An embeddable designer: a large canvas with Fit / 100% / 125% / 150% zoom, collapsible side panels, freeform-feeling drag and drop that snaps into rows and columns, a gallery of distinct starter layouts with large thumbnails, an inspector `+ Insert field` menu, brand kit styles, undo/redo, version history, reply versus new-message layouts, and client preview simulations including a remapped dark-mode preview
+
+## Layout model
+
+Email clients, especially Outlook desktop, do not support absolute positioning. The editor therefore feels freeform while the document stays a grid:
+
+- A signature is a list of **rows**. Each row has one to four **columns**. Each column stacks leaf blocks.
+- Drop a block on the **left or right** of another block to create a column beside it.
+- Drop a block **above or below** a block to stack it in that column, or into the gap between rows to create a new row.
+- Drop into the middle of a column to append or insert there.
+- Snap guides label the intent: Place left, Place right, Place above, Place below, Drop into column, or New row.
+- The renderer compiles that grid to nested presentation tables with explicit pixel widths. Sent HTML never uses flex, grid, or absolute coordinates.
+
+Limits: blocks cannot overlap, float, or sit at arbitrary x/y pixels. Spacing is row gap, column width, padding, and spacer blocks. Four columns is the maximum in one row. See [`docs/design.md`](docs/design.md).
 - A static admin console prototype with fake Bright Harbor Co data
 
 ## Run the prototype

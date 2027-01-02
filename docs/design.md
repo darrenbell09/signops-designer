@@ -52,7 +52,9 @@ Hide-on-reply is applied when the reply variant is rendered. Hide-on-mobile is a
 
 `mountDesigner(root, options)` returns `{ load, save, renderHtml, destroy }`.
 
-- The canvas is a row and column grid. Palette tiles drag into a column, between rows, or beside a block to create a column.
+- The canvas is a row and column grid that feels freeform. Palette tiles and existing blocks can be dropped anywhere on a block: the left or right edge creates a column, the top or bottom stacks, and the gap between rows inserts a new row. Snap guides show that intent while dragging.
+- Side panels collapse so the canvas can use the laptop width. Zoom offers Fit, 100%, 125%, and 150%. Fit scales the 320px email preview up to the available canvas. The mail chrome labels the actual email width.
+- Shift-click or Ctrl/⌘-click multi-selects blocks. Delete, Backspace, and Ctrl/⌘D apply to the selection.
 - Column dividers resize by drag or arrow keys. Width presets are `1`, `1:1`, `1:2`, `2:1`, `1:1:1`, and `1:1:1:1`.
 - Rows can be reordered by drag, duplicated, and deleted. Alt+arrow keys move a selected block or row. Column left and right buttons are the keyboard stand-in for a beside drop.
 - Drop zones and insertion lines appear while a drag is in progress.

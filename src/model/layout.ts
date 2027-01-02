@@ -19,7 +19,7 @@ export const WIDTH_PRESETS: Record<WidthPreset, number[]> = {
 
 export function normalizeWidths(widths: number[]): number[] {
   const count = Math.min(4, Math.max(1, widths.length));
-  const sliced = widths.slice(0, count).map((width) => (Number.isFinite(width) ? Math.max(8, width) : 100 / count));
+  const sliced = widths.slice(0, count).map((width) => (Number.isFinite(width) ? Math.max(2, width) : 100 / count));
   const total = sliced.reduce((sum, width) => sum + width, 0) || count;
   const scaled = sliced.map((width) => Math.round((width / total) * 100));
   const drift = 100 - scaled.reduce((sum, width) => sum + width, 0);
