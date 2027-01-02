@@ -64,9 +64,12 @@ describe("designer zoom", () => {
     assert.match(mount, /storeZoom/);
   });
 
-  it("keeps the selected logo tag off the image", () => {
+  it("keeps selection chrome off the signature artwork", () => {
     const css = readFileSync(new URL("../src/editor/css.ts", import.meta.url), "utf8");
-    assert.match(css, /\.sod-block\.sod-media\.selected\{padding-top:14px\}/);
-    assert.match(css, /\.sod-block\.sod-media \.sod-block-tag\{top:-18px\}/);
+    const canvas = readFileSync(new URL("../src/editor/canvas.ts", import.meta.url), "utf8");
+    assert.match(css, /\.sod-block\.sod-media\.selected\{padding-top:0\}/);
+    assert.doesNotMatch(css, /\.sod-block-tag/);
+    assert.match(canvas, /stage\.append\(selectionBar/);
+    assert.doesNotMatch(canvas, /sod-block-tag/);
   });
 });

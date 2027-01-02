@@ -7,10 +7,11 @@ import { collectDropHits, resolveDropHit, type DropGuide } from "./dropHit.ts";
 import { icon } from "./icons.ts";
 import { isHexColor } from "../model/style.ts";
 import { bindPointerDrag } from "./pointerDrag.ts";
+import { fillTokenEditor, readTokenEditor } from "./tokenChips.ts";
 import { DEFAULT_ZOOM, ZOOM_LEVELS, zoomClass, type ZoomLevel } from "./zoom.ts";
 
 export type CanvasActions = {
-  selectBlock: (id: string, additive?: boolean) => void;
+  selectBlock: (id: string | null, additive?: boolean) => void;
   selectRow: (id: string) => void;
   selectColumn: (id: string) => void;
   draftText: (id: string, content: string) => void;
@@ -196,10 +197,11 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
     bar.append(el("span", { class: "sod-mail-width" }, state.mobile ? "360px preview" : `Signature ${width}px`));
     mail.append(bar);
     body.append(el("p", { class: "sod-note sod-mail-meta" }, "To: partner@external.example · Subject: Q1 plan"));
-  } else {
-    body.append(el("p", { class: "sod-mail-width-quiet" }, state.mobile ? "360px preview" : `${width}px signature`));
   }
   const drop = el("div", { class: "sod-drop" });
+  drop.addEventListener("click", (event) => {
+    if (event.target === drop) actions.selectBlock(null);
+  });
   const selected = new Set(state.selectedIds ?? (state.selectedId ? [state.selectedId] : []));
   drop.addEventListener(
     "dragover",
@@ -243,6 +245,10 @@ export function renderCanvas(state: CanvasState, actions: CanvasActions): HTMLEl
   if (!state.rows.length) drop.append(el("p", { class: "sod-empty" }, "Drop a block here to start the signature."));
   body.append(drop);
   mail.append(body);
+  if (state.selectedId) {
+    const block = state.rows.flatMap((row) => row.columns.flatMap((column) => column.blocks)).find((item) => item.id === state.selectedId);
+    if (block) stage.append(selectionBar(block, actions));
+  }
   stage.append(mail);
   const sizer = el("div", { class: "sod-stage-sizer" });
   sizer.append(stage);
@@ -290,7 +296,9 @@ function renderRow(
   });
   chrome.addEventListener("dragend", () => wrap.closest(".sod-root")?.classList.remove("sod-dragging"));
   const cols = el("div", { class: "sod-layout-cols" });
-  cols.style.gridTemplateColumns = row.columns.map((column) => (column.width <= 4 ? "2px" : `${column.width}fr`)).join(" 8px ");
+  const gap = Math.max(0, row.gap);
+  cols.style.gridTemplateColumns = row.columns.map((column) => (column.width <= 4 ? "2px" : `${column.width}fr`)).join(` ${gap}px `);
+  cols.style.alignItems = row.valign === "middle" ? "center" : row.valign === "bottom" ? "end" : "start";
   row.columns.forEach((column, columnIndex) => {
     const col = el("div", {
       class: `sod-layout-col${state.selectedColumnId === column.id ? " selected" : ""}`,
@@ -329,6 +337,7 @@ function renderRow(
 
 function divider(row: LayoutRow, index: number, cols: HTMLElement, actions: CanvasActions): HTMLElement {
   const handle = el("button", { class: "sod-split", type: "button", "aria-label": "Drag to resize columns" });
+  handle.style.width = `${Math.max(8, row.gap)}px`;
   handle.addEventListener("keydown", (event) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
@@ -350,7 +359,7 @@ function divider(row: LayoutRow, index: number, cols: HTMLElement, actions: Canv
       const right = next[index + 1] ?? 50;
       next[index] = left + delta;
       next[index + 1] = right - delta;
-      cols.style.gridTemplateColumns = next.map((width) => `${Math.max(2, width)}fr`).join(" 8px ");
+      cols.style.gridTemplateColumns = next.map((width) => `${Math.max(2, width)}fr`).join(` ${Math.max(0, row.gap)}px `);
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -408,10 +417,6 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
   const besideRight = el("div", { class: "sod-beside right", "aria-label": "Drop to the right" });
   markDrop(besideLeft, { kind: "beside", blockId: block.id, side: "left" }, actions);
   markDrop(besideRight, { kind: "beside", blockId: block.id, side: "right" }, actions);
-  if (selected) {
-    const tag = block.type === "text" ? "Name & title" : block.type.charAt(0).toUpperCase() + block.type.slice(1);
-    card.append(el("span", { class: "sod-block-tag", "aria-hidden": "true" }, tag));
-  }
   const body = el("div", { class: "sod-block-body" });
   if (block.type === "logo" && !state.brand.logoUrl) {
     const add = el("a", { class: "sod-add-logo", href: "#assets" }, "Add logo");
@@ -419,9 +424,9 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
     body.append(add);
   } else if (editing) {
     const edit = el("div", { class: "sod-inline", contenteditable: "true", role: "textbox", "aria-label": "Edit text" });
-    edit.textContent = block.content;
+    fillTokenEditor(edit, block.content);
     edit.style.textAlign = block.style.align;
-    const publish = () => actions.draftText(block.id, edit.textContent ?? "");
+    const publish = () => actions.draftText(block.id, readTokenEditor(edit));
     edit.addEventListener("click", (event) => event.stopPropagation());
     edit.addEventListener("input", publish);
     edit.addEventListener("paste", (event) => {
@@ -429,7 +434,7 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
       const text = event.clipboardData?.getData("text/plain") ?? "";
       const selection = window.getSelection();
       if (!selection || selection.rangeCount === 0) {
-        edit.textContent = `${edit.textContent ?? ""}${text}`;
+        edit.append(document.createTextNode(text));
       } else {
         selection.deleteFromDocument();
         selection.getRangeAt(0).insertNode(document.createTextNode(text));
@@ -437,7 +442,7 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
       }
       publish();
     });
-    edit.addEventListener("blur", () => actions.commitText(block.id, edit.textContent ?? ""));
+    edit.addEventListener("blur", () => actions.commitText(block.id, readTokenEditor(edit)));
     body.append(edit);
   } else {
     body.innerHTML = renderRows([rowFromBlocks([block])], {
@@ -468,6 +473,11 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
       }),
     );
   }
+  card.append(besideLeft, body, besideRight);
+  return card;
+}
+
+function selectionBar(block: Block, actions: CanvasActions): HTMLElement {
   const mini = el("div", { class: "sod-mini", role: "toolbar", "aria-label": `${block.type} actions` });
   const action = (label: string, name: "up" | "down" | "copy" | "trash", run: () => void, key?: string) => {
     const btn = el("button", { type: "button", "aria-label": label, "data-hint": label });
@@ -493,6 +503,5 @@ function renderBlock(block: Block, state: CanvasState, actions: CanvasActions, s
     });
     mini.prepend(bold);
   }
-  card.append(besideLeft, body, besideRight, mini);
-  return card;
+  return mini;
 }

@@ -13,6 +13,7 @@ import { colorPicker } from "./colorPicker.ts";
 import { renderDarkModeInspector } from "./darkModeInspector.ts";
 import { el } from "./dom.ts";
 import { renderSocialInspector } from "./socialInspector.ts";
+import { fillTokenEditor, readTokenEditor, soleToken, tokenLabel } from "./tokenChips.ts";
 
 export type InspectorActions = {
   patchBlock: (id: string, patch: Partial<Block>) => void;
@@ -63,6 +64,21 @@ function segment(values: readonly string[], current: string, onPick: (value: str
     group.append(btn);
   }
   return group;
+}
+
+function linkInput(value: string, onChange: (value: string) => void): HTMLElement {
+  const key = soleToken(value);
+  if (!key) return textInput(value, onChange);
+  const wrap = el("div", { class: "sod-link-token" });
+  wrap.append(el("span", { class: "sod-token-chip" }, tokenLabel(key)));
+  const custom = el("button", { class: "sod-btn", type: "button" }, "Custom URL");
+  custom.addEventListener("click", () => {
+    const input = textInput("https://", onChange);
+    wrap.replaceChildren(input);
+    input.focus();
+  });
+  wrap.append(custom);
+  return wrap;
 }
 
 function textInput(value: string, onChange: (value: string) => void): HTMLInputElement {
@@ -223,9 +239,9 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
   const patchStyle = (style: Partial<Block["style"]>) => actions.patchBlock(selected.id, { style: { ...selected.style, ...style } });
   pane.append(section("Content", true, (body) => {
     if (selected.type === "text" || selected.type === "legal") {
-      const area = el("textarea", { rows: "3" });
-      area.value = selected.content;
-      area.addEventListener("input", () => actions.patchBlock(selected.id, { content: area.value }));
+      const area = el("div", { class: "sod-inline sod-token-editor", contenteditable: "true", role: "textbox", "aria-label": "Text" });
+      fillTokenEditor(area, selected.content);
+      area.addEventListener("input", () => actions.patchBlock(selected.id, { content: readTokenEditor(area) }));
       area.addEventListener("blur", () => actions.commitText?.());
       body.append(field("Text", area));
       const groups: { id: FieldToken["group"]; title: string }[] = [
@@ -248,10 +264,10 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
           chip.title = `{{${token.key}}}`;
           chip.addEventListener("mousedown", (event) => event.preventDefault());
           chip.addEventListener("click", () => {
-            const box = body.querySelector("textarea");
-            const base = box?.value ?? selected.content;
+            const box = body.querySelector<HTMLElement>(".sod-token-editor");
+            const base = box ? readTokenEditor(box) : selected.content;
             const next = `${base}{{${token.key}}}`;
-            if (box) box.value = next;
+            if (box) fillTokenEditor(box, next);
             actions.patchBlock(selected.id, { content: next });
             actions.commitText?.();
             insert.open = false;
@@ -275,7 +291,7 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
       }
       body.append(field("Shape", shapePreset(selected.radius, (radius) => actions.patchBlock(selected.id, { radius }))));
       body.append(field("Alt text", textInput(selected.alt, (alt) => actions.patchBlock(selected.id, { alt }))));
-      body.append(field("Image link", textInput(selected.href, (href) => actions.patchBlock(selected.id, { href }))));
+      body.append(field("Image link", linkInput(selected.href, (href) => actions.patchBlock(selected.id, { href }))));
     }
     if (selected.type === "contact") {
       const fields = ["email", "phone", "mobile", "website_url"];
@@ -298,7 +314,7 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
         if (mode === "button" || mode === "image") actions.patchBlock(selected.id, { mode });
       })));
       body.append(field("Label", textInput(selected.label, (label) => actions.patchBlock(selected.id, { label }))));
-      body.append(field("Link", textInput(selected.href, (href) => actions.patchBlock(selected.id, { href }))));
+      body.append(field("Link", linkInput(selected.href, (href) => actions.patchBlock(selected.id, { href }))));
       body.append(field("Image URL", textInput(selected.imageUrl, (imageUrl) => actions.patchBlock(selected.id, { imageUrl, mode: "image" }))));
       body.append(field("Upload", upload((imageUrl) => actions.patchBlock(selected.id, { imageUrl, mode: "image" }))));
     }
@@ -341,7 +357,7 @@ function blockControls(pane: HTMLElement, brand: BrandKit, selected: Block, acti
       const used = el("div", { class: "sod-tokens" });
       const keys = [...selected.content.matchAll(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi)].map((m) => m[1]);
       for (const key of [...new Set(keys)]) {
-        used.append(el("span", { class: "sod-token" }, key));
+        used.append(el("span", { class: "sod-token sod-token-chip" }, tokenLabel(key ?? "")));
       }
       if (!keys.length) used.append(el("span", { class: "sod-note" }, "No field tokens yet."));
       body.append(used);

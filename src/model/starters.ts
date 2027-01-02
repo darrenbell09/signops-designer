@@ -105,21 +105,30 @@ function stack(blocks: Block[]): LayoutRow {
   return { ...row, id: newId("row") };
 }
 
-function split(left: Block[], right: Block[], widths: [number, number] = [40, 60], gap = 16): LayoutRow {
-  return { ...createRow([createColumn(left, widths[0]), createColumn(right, widths[1])]), gap };
+function split(
+  left: Block[],
+  right: Block[],
+  widths: [number, number] = [40, 60],
+  gap = 16,
+  valign: "top" | "middle" | "bottom" = "top",
+): LayoutRow {
+  const columns = [createColumn(left, widths[0]), createColumn(right, widths[1])].map((column) => ({ ...column, valign }));
+  return { ...createRow(columns, valign), gap };
 }
 
 function cols(
   columns: { blocks: Block[]; width: number; borderColor?: string; borderWidth?: number; background?: string }[],
   gap = 14,
+  valign: "top" | "middle" | "bottom" = "top",
 ): LayoutRow {
   const built: LayoutColumn[] = columns.map((column) => ({
     ...createColumn(column.blocks, column.width),
     borderColor: column.borderColor ?? "",
     borderWidth: column.borderWidth ?? 0,
     background: column.background ?? "",
+    valign,
   }));
-  return { ...createRow(built), gap };
+  return { ...createRow(built, valign), gap };
 }
 
 function doc(id: string, name: string, newMessage: LayoutRow[], reply: LayoutRow[]): SignatureDocument {
@@ -227,8 +236,9 @@ export const STARTERS: StarterLayout[] = [
           text("c_title", "{{job_title}}  ·  {{department}}", { color: "muted", fontSize: 13, paddingY: 3 }),
           contact("c_contact", ["email", "phone", "mobile"], "stack", { icons: true }),
         ],
-        [32, 68],
-        18,
+        [17, 83],
+        16,
+        "middle",
       ),
       stack([
         divider("c_div", "primary"),
@@ -677,8 +687,9 @@ export const STARTERS: StarterLayout[] = [
             style: defaultStyle({ fontSize: 12, color: "#4A4036" }),
           }),
         ],
-        [30, 70],
+        [18, 82],
         16,
+        "middle",
       ),
       stack([
         divider("re_div", "#C4A574"),
@@ -724,7 +735,7 @@ export const STARTERS: StarterLayout[] = [
       stack([banner("cl_hero", "Willow Practice", "image", { imageUrl: "./assets/banners/clinic.jpg" })]),
       cols(
         [
-          { blocks: [photo("cl_photo", 84, 42, "./assets/people/priya-shah.jpg")], width: 28 },
+          { blocks: [photo("cl_photo", 84, 42, "./assets/people/priya-shah.jpg")], width: 16 },
           {
             blocks: [
               logo("cl_logo", 36, "./assets/logos/willow.svg"),
@@ -735,10 +746,11 @@ export const STARTERS: StarterLayout[] = [
                 style: defaultStyle({ fontSize: 12, color: "#34555A" }),
               }),
             ],
-            width: 72,
+            width: 84,
           },
         ],
-        14,
+        16,
+        "middle",
       ),
       stack([
         banner("cl_banner", "Book an appointment", "button", {
@@ -908,8 +920,9 @@ export const STARTERS: StarterLayout[] = [
             style: defaultStyle({ fontSize: 12, color: "#2E3854" }),
           }),
         ],
-        [28, 72],
+        [15, 85],
         16,
+        "middle",
       ),
       stack([divider("rail_div", "#F2C14E"), logo("rail_logo", 44, "./assets/logos/lumen.svg")]),
     ], replyCompact),

@@ -71,8 +71,8 @@ export function fitStage(root: HTMLElement): void {
   sizer.style.height = "";
   const availableW = Math.max(160, scroll.clientWidth - 24);
   const availableH = Math.max(160, scroll.clientHeight - 24);
-  const neededW = Math.max(mail.offsetWidth, 320);
-  const neededH = Math.max(mail.offsetHeight, 180);
+  const neededW = Math.max(stage.offsetWidth, mail.offsetWidth, 320);
+  const neededH = Math.max(stage.offsetHeight, mail.offsetHeight, 180);
   const scale = Math.min(2.6, Math.min(availableW / neededW, availableH / neededH));
   if (Math.abs(scale - 1) < 0.01) return;
   stage.style.transformOrigin = "top center";

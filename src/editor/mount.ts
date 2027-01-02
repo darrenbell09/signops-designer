@@ -36,6 +36,7 @@ import {
 import { cloneDocument, parseDocument, serializeDocument } from "../model/parse.ts";
 import { LAYOUT_PRESETS } from "../model/presets.ts";
 import { STARTERS, blankDocument, starterPreview, type StarterCategory } from "../model/starters.ts";
+import { fillTokenEditor } from "./tokenChips.ts";
 import { FIELD_TOKENS, SAMPLE_BRAND, SAMPLE_PERSON } from "../model/tokens.ts";
 import { DEFAULT_SIGNATURE_WIDTH, MAX_SIGNATURE_WIDTH, MIN_SIGNATURE_WIDTH } from "../model/types.ts";
 import type { Block, BlockType, BrandKit, DarkModeColors, DropTarget, LayoutRow, Person, RenderVariant, SignatureDocument, WidthPreset } from "../model/types.ts";
@@ -120,8 +121,8 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   let selectedVersionId: string | null = versions[0]?.id ?? null;
   let galleryPick: string | null = STARTERS.some((item) => item.id === "classic") ? "starter:classic" : STARTERS[0] ? `starter:${STARTERS[0].id}` : null;
   let galleryFilter: "all" | StarterCategory = "all";
-  let selectedId: string | null = firstBlockId(history.present.newMessage);
-  let selectedIds: string[] = selectedId ? [selectedId] : [];
+  let selectedId: string | null = null;
+  let selectedIds: string[] = [];
   let selectedRowId: string | null = null;
   let selectedColumnId: string | null = null;
   let leftOpen = true;
@@ -172,10 +173,10 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
   const setTree = (next: LayoutRow[]) => commit(withTree(history.present, variant, next));
   const draftText = (id: string, content: string) => {
     history = { ...history, present: draftEdit(editSession, history.present, variant, id, content) };
-    const area = wrap.querySelector<HTMLTextAreaElement>(".sod-pane.right textarea");
-    if (area && document.activeElement !== area) area.value = content;
+    const area = wrap.querySelector<HTMLElement>(".sod-pane.right .sod-token-editor");
+    if (area && document.activeElement !== area) fillTokenEditor(area, content);
     const inline = wrap.querySelector<HTMLElement>(".sod-inline");
-    if (inline && document.activeElement !== inline && inline.textContent !== content) inline.textContent = content;
+    if (inline && document.activeElement !== inline) fillTokenEditor(inline, content);
   };
 
   function render(): void {
@@ -498,14 +499,17 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
     const head = el("div", { class: "sod-card-head" });
     head.append(el("h3", {}, name));
     if (isDefault) head.append(el("span", { class: "sod-badge sod-badge-ok" }, "Default"));
+    if (selected) head.append(el("span", { class: "sod-badge sod-badge-ok" }, "Selected"));
     const thumb = el("div", { class: "sod-thumb sod-thumb-lg" });
-    thumb.innerHTML = renderRows(rows, {
+    const scale = el("div", { class: "sod-thumb-scale" });
+    scale.innerHTML = renderRows(rows, {
       person: preview.person,
       brand: preview.brand,
       variant: "newMessage",
       width,
       galleryPlaceholders: !preview.brand.logoUrl || !preview.person.photo_url,
     });
+    thumb.append(scale);
     card.append(head, el("p", { class: "sod-note" }, blurb), thumb);
     return card;
   }
@@ -663,6 +667,8 @@ export function mountDesigner(root: HTMLElement, options: DesignerOptions = {}):
           if (!id) {
             selectedId = null;
             selectedIds = [];
+            selectedRowId = null;
+            selectedColumnId = null;
           } else if (additive) {
             selectedIds = selectedIds.includes(id) ? selectedIds.filter((item) => item !== id) : [...selectedIds, id];
             selectedId = selectedIds[selectedIds.length - 1] ?? id;
